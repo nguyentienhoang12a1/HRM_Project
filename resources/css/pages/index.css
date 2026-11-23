@@ -1,0 +1,74 @@
+/*
+    Thanh kéo nằm ngang
+*/
+/* ========================================
+   1. Thanh cuộn ngang cho bảng
+======================================== */
+.overflow-x-auto {
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: #9ca3af #e5e7eb;
+}
+
+/* Đảm bảo bảng có thể rộng hơn container */
+.overflow-x-auto table {
+    min-width: 900px;
+    border-collapse: collapse;
+}
+
+/* Chrome, Edge, Safari */
+.overflow-x-auto::-webkit-scrollbar {
+    height: 8px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-track {
+    background: #e5e7eb;
+    border-radius: 10px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb {
+    background: #9ca3af;
+    border-radius: 10px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb:hover {
+    background: #6b7280;
+}
+
+
+/* ========================================
+   2. Thanh cuộn ngang cho khu vực button
+======================================== */
+.px-6.pt-2.pb-0.bg-surface.border-b {
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    white-space: nowrap;
+    scrollbar-width: thin;
+    scrollbar-color: #9ca3af #e5e7eb;
+}
+
+/* Không cho button bị co lại */
+.px-6.pt-2.pb-0.bg-surface.border-b button {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* Chrome, Edge, Safari */
+.px-6.pt-2.pb-0.bg-surface.border-b::-webkit-scrollbar {
+    height: 6px;
+}
+
+.px-6.pt-2.pb-0.bg-surface.border-b::-webkit-scrollbar-track {
+    background: #e5e7eb;
+    border-radius: 10px;
+}
+
+.px-6.pt-2.pb-0.bg-surface.border-b::-webkit-scrollbar-thumb {
+    background: #9ca3af;
+    border-radius: 10px;
+}
+
+.px-6.pt-2.pb-0.bg-surface.border-b::-webkit-scrollbar-thumb:hover {
+    background: #6b7280;
+}

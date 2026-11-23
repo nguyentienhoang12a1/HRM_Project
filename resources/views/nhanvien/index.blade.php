@@ -1,7 +1,7 @@
 @extends('layout.app')
 
 @push('styles')
-    @vite('resources/css/pages/index_show.css')
+    @vite('resources/css/pages/index.css')
 @endpush
 
 @section('content')
@@ -364,8 +364,9 @@
                                     cảnh báo</th>
                                 <th class="col-status py-3.5 px-3 text-center font-semibold" scope="col">Trạng thái
                                 </th>
-                                <th class="col-action py-3.5 px-4 text-center font-semibold w-28" scope="col">Thao
-                                    tác</th>
+                                <th class="col-action py-3.5 px-4 text-center font-semibold w-28" scope="col">
+                                    Thao tác
+                                </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-outline-variant/15 text-body-md text-on-surface">
@@ -416,11 +417,11 @@
                                 </td>
                                 <td class="col-action py-3 px-4 text-center">
                                     <div class="flex items-center justify-center gap-1 text-outline">
-                                        <button
-                                            class="p-1.5 hover:text-primary hover:bg-surface-container rounded-lg transition-colors"
-                                            title="Xem chi tiết nhân viên" type="button">
+                                        <a href="{{ route('nhan_su.index_show')}}"
+                                        class="p-1.5 hover:text-secondary hover:bg-surface-container rounded-lg transition-colors inline-flex"
+                                        title="Xem chi tiết">
                                             <span class="material-symbols-outlined text-[18px]">visibility</span>
-                                        </button>
+                                        </a>
                                         <button
                                             class="p-1.5 hover:text-secondary hover:bg-surface-container rounded-lg transition-colors"
                                             title="Chỉnh sửa hồ sơ" type="button">
@@ -1786,7 +1787,5 @@
         </script>
 
     </div>
-
-
 
 @endsection

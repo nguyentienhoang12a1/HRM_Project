@@ -17,4 +17,6 @@
 
     <!-- Laravel Vite + Tailwind CSS 4 -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    @stack('styles')
 </head>
