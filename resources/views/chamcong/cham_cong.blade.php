@@ -298,14 +298,14 @@
                     setTimeout(() => {
                         isProcessing = false;
                         resultBox.classList.add('hidden');
-                    }, 3000);
+                    }, 5000);
                 })
                 .catch(err => {
                     console.error("Lỗi gửi dữ liệu:", err);
                     showResult("❌ Lỗi kết nối khi lưu chấm công!", 'bg-red-600/30 text-red-300 border border-red-500');
                     setTimeout(() => {
                         isProcessing = false;
-                    }, 3000);
+                    }, 5000);
                 });
         }
 

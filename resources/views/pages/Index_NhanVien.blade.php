@@ -1,6 +1,6 @@
 @extends('layout.app')
 @section('content')
-                <div class="max-w-[1440px] mx-auto p-space-lg">
+            <div class="max-w-[1440px] mx-auto p-space-lg">
                 <div class="flex flex-col w-full gap-space-lg">
                     <div
                         class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-space-md">
