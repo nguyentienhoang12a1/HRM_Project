@@ -10,6 +10,8 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/css/pages/index.css',
+                'resources/css/pages/index_show.css',
+                'resources/css/pages/phongban/index.css',
                 'resources/css/pages/index_show.css'],
             refresh: true,
             fonts: [

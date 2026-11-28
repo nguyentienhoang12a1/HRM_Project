@@ -25,6 +25,15 @@
                         <span>Tổng quan Dashboard</span>
                     </a>
 
+                    <a class="flex items-center justify-between px-space-md py-2.5 rounded-xl bg-primary-container text-on-primary font-body-md-bold shadow-[0_1px_4px_rgba(30,58,138,0.25)]"
+                        href="{{route('phong_ban.index')}}">
+                        <div class="flex items-center gap-space-sm">
+                            <span class="material-symbols-outlined text-[20px]">domain</span>
+                            <span>Cơ cấu Phòng ban</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-bold">4</span>
+                    </a>
+
                     <a
                         class="flex items-center gap-space-sm px-space-md py-3 rounded-xl font-body-md text-body-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all"
                         data-path="nhan-su-va-ho-so"
