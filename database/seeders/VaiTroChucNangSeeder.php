@@ -32,9 +32,11 @@ class VaiTroChucNangSeeder extends Seeder
             'VT_GiamDoc' => [
                 'NS_012' => 'PV_CongTy',
                 'NS_013' => 'PV_CongTy',
-                'NS_015' => 'PV_CongTy',
                 'NS_016' => 'PV_CongTy',
-                'NS_017' => 'PV_CongTy',
+                'NS_019' => 'PV_CongTy',
+                'NS_021' => 'PV_CongTy',
+                'NS_022' => 'PV_CongTy',
+                'NS_023' => 'PV_CongTy',
             ],
 
             'VT_HR' => [
@@ -45,14 +47,20 @@ class VaiTroChucNangSeeder extends Seeder
                 'NS_015' => 'PV_CongTy',
                 'NS_016' => 'PV_CongTy',
                 'NS_017' => 'PV_CongTy',
+                'NS_019' => 'PV_CongTy',
+                'NS_021' => 'PV_CongTy',
+                'NS_022' => 'PV_CongTy',
+                'NS_023' => 'PV_CongTy',
             ],
 
             'VT_TruongPhong' => [
                 'NS_012' => 'PV_PhongBan',
                 'NS_013' => 'PV_PhongBan',
-                'NS_015' => 'PV_CongTy',
                 'NS_016' => 'PV_PhongBan',
                 'NS_017' => 'PV_PhongBan',
+                'NS_021' => 'PV_CongTy',
+                'NS_022' => 'PV_PhongBan',
+                'NS_023' => 'PV_PhongBan',
             ],
 
             'VT_NhanVien' => [
