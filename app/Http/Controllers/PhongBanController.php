@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use App\Models\NhanVien;
 use App\Models\PhongBan;
 use App\Models\PhongBanChucVu;
@@ -14,20 +15,18 @@ class PhongBanController extends Controller
     public function index(Request $request)
     {
         $nhanViens = $this->queryNhanVienTheoPhamVi($request)
-                        ->paginate(15);
+            ->paginate(15);
 
-            return view('phongban.index', compact('nhanViens'));
+        return view('phongban.index', compact('nhanViens'));
     }
 
     public function show()
     {
-
         return view('phongban.index_show');
     }
 
     private function queryNhanVienTheoPhamVi(Request $request)
     {
-        // Lấy phạm vi
         $phamViThucThi = $request->attributes->get('user_scopes', []);
 
         if (empty($phamViThucThi)) {
@@ -36,38 +35,33 @@ class PhongBanController extends Controller
 
         $query = NhanVien::query();
 
-        if (in_array('PV_HeThong', $phamViThucThi, true)) {
+        // Lấy mã nhân viên từ session hoặc fallback từ tài khoản đang đăng nhập
+        $maNhanVien = session('ma_nhan_vien') ?? optional(Auth::user())->ma_nhan_vien;
 
+        if (in_array('PV_HeThong', $phamViThucThi, true) || in_array('TOAN_BO', $phamViThucThi, true)) {
+            // Toàn hệ thống: không giới hạn điều kiện
         } elseif (in_array('PV_CongTy', $phamViThucThi, true)) {
-
             // Điều kiện công ty
-
         } elseif (in_array('PV_PhongBan', $phamViThucThi, true)) {
+            if (!$maNhanVien) {
+                abort(403, 'Không xác định được mã nhân viên.');
+            }
 
-            $maNhanVien = session('ma_nhan_vien');
-
-            $maPhongBan = NhanVien::where(
-                'ma_nhan_vien', $maNhanVien
-            )->value('ma_phong_ban');
+            $maPhongBan = NhanVien::where('ma_nhan_vien', $maNhanVien)->value('ma_phong_ban');
 
             if (!$maPhongBan) {
-                abort(403);
+                abort(403, 'Nhân viên chưa thuộc phòng ban nào.');
             }
 
             $query->where('ma_phong_ban', $maPhongBan);
-
         } elseif (in_array('PV_CaNhan', $phamViThucThi, true)) {
-
-            $maNhanVien = session('ma_nhan_vien');
-
             if (!$maNhanVien) {
-                abort(403);
+                abort(403, 'Không xác định được mã nhân viên.');
             }
 
             $query->where('ma_nhan_vien', $maNhanVien);
-
         } else {
-            abort(403);
+            abort(403, 'Phạm vi thực thi không hợp lệ.');
         }
 
         return $query;

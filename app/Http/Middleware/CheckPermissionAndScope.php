@@ -13,9 +13,6 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class CheckPermissionAndScope
 {
-    /**
-     * Các route name công khai cho phép truy cập không cần đăng nhập
-     */
     private array $publicRouteNames = [
         'chamcong.index',
         'chamcong.facedata',
@@ -25,9 +22,6 @@ class CheckPermissionAndScope
         'chamcong.verify.admin.face',
     ];
 
-    /**
-     * Các đường dẫn (URI) công khai dự phòng nếu route không đặt tên
-     */
     private array $publicPaths = [
         'cham-cong',
         'cham-cong/face-data',
@@ -44,7 +38,7 @@ class CheckPermissionAndScope
             return $next($request);
         }
 
-        // Bước 36-40: Trả về lỗi 401 nếu chưa đăng nhập
+        // Trả về lỗi 401 nếu chưa đăng nhập
         if (!Auth::check()) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Mã lỗi 401: Chưa đăng nhập hoặc phiên không hợp lệ.'], 401);
@@ -56,63 +50,60 @@ class CheckPermissionAndScope
         /** @var \App\Models\TaiKhoan $user */
         $user = Auth::user();
 
-        // SỬA LỖI 1: Lấy trạng thái từ bảng NhanVien thông qua relationship
+        // Kiểm tra trạng thái từ bảng NhanVien thông qua relationship
         $trangThaiNV = mb_strtolower(trim(optional($user->nhanVien)->trang_thai ?? ''));
         if (in_array($trangThaiNV, ['nghi viec', 'nghỉ việc', 'khoa', 'khóa', 'locked', 'disabled'], true)) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Tài khoản đã bị khóa hoặc nhân viên đã nghỉ việc.'], 401);
+            }
+
             return redirect()->route('login')
                 ->withErrors(['auth_error' => 'Tài khoản không được phép đăng nhập (Nhân viên đã nghỉ việc hoặc bị khóa).']);
         }
 
-        // Kiểm tra quyền truy cập chức năng
+        // Lấy danh sách vai trò và chức năng, chuẩn hóa về chữ in hoa để so sánh chính xác
+        $rawRoles = is_array(session('user_roles')) ? session('user_roles') : [];
+        $rawPermissions = is_array(session('user_permissions')) ? session('user_permissions') : [];
+
+        $userRoles = array_map(fn($r) => mb_strtoupper(trim((string) $r)), $rawRoles);
+        $userPermissions = array_map(fn($p) => mb_strtoupper(trim((string) $p)), $rawPermissions);
+
+        // Nếu là Admin -> toàn quyền truy cập với phạm vi PV_HeThong
+        if (in_array('VT_ADMIN', $userRoles, true) || in_array('ADMIN', $userRoles, true)) {
+            $request->attributes->set('user_scopes', ['PV_HeThong']);
+            return $next($request);
+        }
+
+        // Kiểm tra quyền truy cập chức năng cho các vai trò khác
         if ($requiredPermission !== null) {
-            // ==========================================
-            // 1. LẤY DANH SÁCH VAI TRÒ VÀ CHỨC NĂNG
-            // ==========================================
-            $userRoles = session('user_roles', []);
-            $userPermissions = session('user_permissions', []);
-
-            $userRoles = is_array($userRoles) ? $userRoles : [];
-            $userPermissions = is_array($userPermissions) ? $userPermissions : [];
-
-            // ==========================================
-            // 2. KIỂM TRA TÀI KHOẢN CÓ VAI TRÒ HỢP LỆ
-            // ==========================================
             $validRoles = [
-                'VT_Admin',
+                'VT_ADMIN',
                 'VT_HR',
-                'VT_GiamDoc',
-                'VT_NhanVien',
-                'VT_TruongPhong',
+                'VT_GIAMDOC',
+                'VT_NHANVIEN',
+                'VT_TRUONGPHONG',
             ];
 
             $hasValidRole = !empty(array_intersect($userRoles, $validRoles));
+            $targetPermission = mb_strtoupper(trim($requiredPermission));
+            $hasPermission = in_array($targetPermission, $userPermissions, true);
 
-            // ==========================================
-            // 3. KIỂM TRA QUYỀN CHỨC NĂNG
-            // ==========================================
-            $hasPermission = in_array(
-                $requiredPermission,
-                $userPermissions,
-                true
-            );
-
-            // ==========================================
-            // 4. KIỂM TRA QUYỀN TRUY CẬP
-            // ==========================================
             if (!$hasValidRole || !$hasPermission) {
+                $message = 'Mã lỗi 403: Bạn không có quyền thực hiện thao tác hoặc truy cập chức năng này.';
+
                 if ($request->expectsJson()) {
-                    return response()->json([
-                        'message' => 'Mã lỗi 403: Không đủ quyền truy cập tài nguyên.'
-                    ], 403);
+                    return response()->json(['message' => $message], 403);
                 }
 
-                return response()->view('errors.403', [
-                    'message' => 'Mã lỗi 403: Bạn không có quyền thực hiện thao tác hoặc truy cập chức năng này.'
-                ], 403);
+                if (view()->exists('errors.403')) {
+                    return response()->view('errors.403', ['message' => $message], 403);
+                }
+
+                abort(403, $message);
             }
         }
 

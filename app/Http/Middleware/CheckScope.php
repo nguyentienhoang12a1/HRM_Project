@@ -13,21 +13,43 @@ class CheckScope
         Closure $next,
         string $maChucNang
     ): Response {
+        // 1. Nếu là Admin -> mặc định cấp phạm vi toàn hệ thống (PV_HeThong)
+        $userRoles = array_map(
+            fn($r) => mb_strtoupper(trim((string) $r)),
+            is_array(session('user_roles')) ? session('user_roles') : []
+        );
 
-        // Lấy phạm vi thực thi theo mã chức năng
+        if (in_array('VT_ADMIN', $userRoles, true) || in_array('ADMIN', $userRoles, true)) {
+            $request->attributes->set('user_scopes', ['PV_HeThong']);
+            return $next($request);
+        }
+
+        // 2. Lấy phạm vi thực thi theo mã chức năng
+        $targetFunction = mb_strtoupper(trim($maChucNang));
+
         $scopes = collect(session('user_scope', []))
-            ->where('ma_chuc_nang', $maChucNang)
-            ->pluck('ma_pham_vi')
+            ->filter(function ($item) use ($targetFunction) {
+                $item = (array) $item;
+                $funcCode = mb_strtoupper(trim((string) ($item['ma_chuc_nang'] ?? '')));
+                return $funcCode === $targetFunction;
+            })
+            ->map(function ($item) {
+                $item = (array) $item;
+                return trim((string) ($item['ma_pham_vi'] ?? ''));
+            })
+            ->filter(fn($val) => $val !== '')
             ->unique()
             ->values()
             ->all();
 
-        // Không tìm thấy phạm vi thực thi
         if (empty($scopes)) {
-            abort(403, 'Không tìm thấy phạm vi thực thi!');
+            $message = 'Không tìm thấy phạm vi thực thi!';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 403);
+            }
+            abort(403, $message);
         }
 
-        // Lưu phạm vi thực thi vào Request
         $request->attributes->set('user_scopes', $scopes);
 
         return $next($request);
