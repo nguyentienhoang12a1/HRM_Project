@@ -1,486 +1,527 @@
 @extends('layout.app')
 
 @push('styles')
-    @vite('resources/css/pages/index_show.css')
+    @vite('resources/css/pages/phongban/index_show.css')
 @endpush
 
 @section('content')
+    @php
+        $tenPhong = $phongBan->ten_phong_ban ?? 'Phòng ban';
+        $maPhong = $phongBan->ma_phong_ban ?? $maPhongBan;
+
+        $isActive = in_array((string)($phongBan->trang_thai ?? '1'), ['1', 'Đang hoạt động', 'ACTIVE'], true);
+        $tenTrangThai = $isActive ? 'Đang hoạt động' : 'Tạm đóng';
+
+        // Mã viết tắt gọn 2-3 ký tự cho logo badge
+        $tenKhongTienTo = trim(preg_replace('/^Phòng\s+/iu', '', $tenPhong));
+        $tuList = preg_split('/\s+/', $tenKhongTienTo);
+        $maVietTat = collect($tuList)->map(fn($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
+        if (mb_strlen($maVietTat) > 3) {
+            $maVietTat = mb_substr($maVietTat, 0, 3);
+        }
+
+        // Danh sách nhân viên thực tế của phòng ban
+        $dsNhanVien = $phongBan ? $phongBan->phongBanNhanVien : collect();
+        $tongNhanSu = $dsNhanVien->count();
+
+        // Tìm Trưởng phòng
+        $truongPhong = $phongBan?->truongPhong;
+        if (!$truongPhong) {
+            $truongPhong = $dsNhanVien->first(function ($nv) {
+                $cv = mb_strtolower($nv->chucVu->ten_chuc_vu ?? $nv->chuc_danh_dam_nhiem ?? '');
+                return str_contains($cv, 'trưởng phòng');
+            });
+        }
+
+        // Tìm Phó phòng / Giám đốc phụ trách
+        $lanhDaoKhac = $dsNhanVien->filter(function ($nv) use ($truongPhong) {
+            if ($truongPhong && $nv->ma_nhan_vien === $truongPhong->ma_nhan_vien) {
+                return false;
+            }
+            $cv = mb_strtolower($nv->chucVu->ten_chuc_vu ?? $nv->chuc_danh_dam_nhiem ?? '');
+            return str_contains($cv, 'giám đốc') || str_contains($cv, 'phó phòng');
+        });
+
+        // Thống kê phân bổ theo chức vụ thực tế
+        $thongKeChucVu = $dsNhanVien->groupBy(function ($nv) {
+            return $nv->chucVu->ten_chuc_vu ?? $nv->chuc_danh_dam_nhiem ?? 'Nhân viên';
+        })->map->count();
+
+        // Thống kê theo vị trí công việc thực tế
+        $thongKeViTri = $dsNhanVien->groupBy(function ($nv) {
+            return $nv->viTriCongViec->ten_vi_tri
+                ?? $nv->viTriCongViec->ten_vi_tri_cong_viec
+                ?? 'Chuyên viên nghiệp vụ';
+        })->map->count();
+    @endphp
 
     <div class="max-w-[1440px] mx-auto p-space-lg">
-        
-
         <div class="flex flex-col w-full gap-space-lg">
-                
-            <div class="max-w-[1440px] mx-auto p-space-lg">
-                <div class="flex flex-col w-full gap-space-lg">
 
-                <!-- BREADCRUMB & BACK ACTION -->
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
-                    <div class="flex items-center gap-space-xs text-body-sm text-outline">
-                    <a href="#" class="hover:text-primary transition-colors flex items-center gap-1">
+            <!-- THÔNG BÁO KẾT QUẢ THAO TÁC -->
+            @if(session('success'))
+                <div style="padding: 14px 18px; border-radius: 14px; background-color: #dcfce7; color: #166534; border: 1px solid #bbf7d0; display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 600;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="material-symbols-outlined" style="font-size: 20px;">check_circle</span>
+                        <span>{{ session('success') }}</span>
+                    </div>
+                    <button type="button" onclick="this.parentElement.remove()" style="background: none; border: none; color: #166534; cursor: pointer;">
+                        <span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+                    </button>
+                </div>
+            @endif
+
+            @if($errors->any())
+                <div style="padding: 14px 18px; border-radius: 14px; background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 600;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="material-symbols-outlined" style="font-size: 20px;">error</span>
+                        <span>{{ $errors->first() }}</span>
+                    </div>
+                    <button type="button" onclick="this.parentElement.remove()" style="background: none; border: none; color: #991b1b; cursor: pointer;">
+                        <span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+                    </button>
+                </div>
+            @endif
+
+            <!-- BREADCRUMB & QUICK ACTIONS -->
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-space-sm">
+                <nav class="flex items-center gap-1.5 text-body-sm text-outline flex-wrap">
+                    <a href="{{ route('phong_ban.index') }}"
+                        class="hover:text-primary transition-colors inline-flex items-center gap-1 whitespace-nowrap">
                         <span class="material-symbols-outlined text-[18px]">domain</span>
                         <span>Cơ cấu tổ chức</span>
                     </a>
                     <span>/</span>
-                    <a href="#" class="hover:text-primary transition-colors">Danh sách phòng ban (NS-021)</a>
+                    <a href="{{ route('phong_ban.index') }}"
+                        class="hover:text-primary transition-colors whitespace-nowrap">
+                        Danh sách phòng ban 
+                    </a>
                     <span>/</span>
-                    <span class="text-on-surface font-medium" id="breadcrumbDeptName">Chi tiết Phòng Giải pháp 1 (PB-GP1)</span>
-                    </div>
-
-                    <!-- Return back button as required by NS-022 luồng chính -->
-                    <div class="flex items-center gap-space-xs">
-                    <button onclick="historyBack()" class="flex items-center gap-1 px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-label-md transition-all shadow-xs">
-                        <span class="material-symbols-outlined text-[18px]">arrow_back</span>
-                        <span>Quay lại danh sách phòng ban (NS-021)</span>
-                    </button>
-                    <button onclick="goToStaffList()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-all shadow-sm">
-                        <span class="material-symbols-outlined text-[18px]">group</span>
-                        <span>Xem danh sách nhân viên phòng (NS-023)</span>
-                    </button>
-                    </div>
-                </div>
-
-                <!-- TOP HERO DEPARTMENT DOSSIER -->
-                <div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg relative overflow-hidden">
-                    <div class="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-secondary-container/10 blur-3xl pointer-events-none"></div>
-
-                    <div class="flex items-start gap-space-md z-10">
-                    <div class="w-16 h-16 rounded-2xl bg-tertiary-fixed text-tertiary flex items-center justify-center font-extrabold text-2xl shadow-sm shrink-0" id="deptLogoBadge">
-                        GP1
-                    </div>
-                    <div class="flex flex-col">
-                        <div class="flex items-center gap-space-xs flex-wrap">
-                        <span class="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary font-mono font-label-sm text-label-sm font-bold uppercase tracking-wider" id="deptHeroCode">MÃ: PB-GP1</span>
-                        <span class="px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm font-semibold flex items-center gap-1">
-                            <span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
-                            <span id="deptHeroStatus">Đang hoạt động</span>
-                        </span>
-                        <span class="text-outline font-body-sm">•</span>
-                        <span class="font-body-sm text-outline" id="deptHeroEst">Thành lập: 01/03/2021 (4 năm hoạt động)</span>
-                        </div>
-                        <h1 class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight mt-1" id="deptHeroTitle">
-                        Phòng Giải pháp 1
-                        </h1>
-                        <p class="font-body-md text-body-md text-on-surface-variant max-w-3xl mt-1" id="deptHeroDesc">
-                        Chịu trách nhiệm nghiên cứu kiến trúc hệ thống, phát triển các giải pháp phần mềm lõi SaaS Enterprise, ứng dụng HRM trên nền tảng Cloud và xây dựng chuẩn kỹ thuật phần mềm toàn tập đoàn LiHKn.
-                        </p>
-                    </div>
-                    </div>
-
-                    <!-- Quick Metrics Strip -->
-                    <div class="flex items-center gap-space-md z-10 self-start lg:self-center shrink-0">
-                    <div class="p-space-md rounded-xl bg-surface-container-low flex flex-col text-center min-w-[110px]">
-                        <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Quy mô</span>
-                        <span class="font-headline-lg text-headline-lg text-primary font-extrabold" id="deptHeroCount">112</span>
-                        <span class="font-label-sm text-label-sm text-secondary font-medium">Nhân sự</span>
-                    </div>
-                    <div class="p-space-md rounded-xl bg-surface-container-low flex flex-col text-center min-w-[110px]">
-                        <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Trực thuộc</span>
-                        <span class="font-headline-lg text-headline-lg text-tertiary font-extrabold">Khối R&amp;D</span>
-                        <span class="font-label-sm text-label-sm text-outline">Trụ sở HN &amp; HCM</span>
-                    </div>
-                    </div>
-                </div>
-
-                <!-- 2 COLUMNS LAYOUT: LEFT DETAILS & RIGHT HIERARCHY -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
-                    
-                    <!-- LEFT 7 COLS: ADMINISTRATIVE & FUNCTIONAL DOSSIER -->
-                    <div class="lg:col-span-7 flex flex-col gap-space-lg">
-
-                    <!-- CARD 1: THÔNG TIN HÀNH CHÍNH & MÔ TẢ NHIỆM VỤ (Theo Use Case NS-022) -->
-                    <div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md">
-                        <div class="flex items-center justify-between pb-space-xs border-b border-surface-container-low">
-                        <div class="flex items-center gap-space-xs">
-                            <span class="material-symbols-outlined text-primary text-[22px]">assignment</span>
-                            <h2 class="font-headline-md text-headline-md text-on-surface font-bold">Chức năng &amp; Nhiệm vụ cốt lõi</h2>
-                        </div>
-                        <span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-outline">Chuẩn ISO 9001:2015</span>
-                        </div>
-
-                        <div class="space-y-space-sm text-on-surface-variant font-body-md text-body-md">
-                        <div class="p-space-md rounded-xl bg-surface-container-low flex items-start gap-space-sm">
-                            <span class="material-symbols-outlined text-secondary text-[20px] mt-0.5">terminal</span>
-                            <div class="flex flex-col">
-                            <span class="font-body-md-bold text-body-md-bold text-on-surface">Phát triển phần mềm cốt lõi (Core SaaS Development)</span>
-                            <p class="font-body-sm text-body-sm text-outline mt-0.5">Nghiên cứu kiến trúc Microservices, xây dựng Backend Golang/Java và Frontend Vue/React phục vụ nền tảng LiHKn HRM và hệ thống đối tác.</p>
-                            </div>
-                        </div>
-
-                        <div class="p-space-md rounded-xl bg-surface-container-low flex items-start gap-space-sm">
-                            <span class="material-symbols-outlined text-tertiary text-[20px] mt-0.5">verified</span>
-                            <div class="flex flex-col">
-                            <span class="font-body-md-bold text-body-md-bold text-on-surface">Đào tạo chuẩn năng lực &amp; Tay nghề kỹ sư</span>
-                            <p class="font-body-sm text-body-sm text-outline mt-0.5">Đặc thù: Nhân sự lập trình không chỉ yêu cầu bằng cấp mà được đào tạo thực chiến đạt chuẩn chức danh Kỹ sư phần mềm của tập đoàn.</p>
-                            </div>
-                        </div>
-
-                        <div class="p-space-md rounded-xl bg-surface-container-low flex items-start gap-space-sm">
-                            <span class="material-symbols-outlined text-primary text-[20px] mt-0.5">code_blocks</span>
-                            <div class="flex flex-col">
-                            <span class="font-body-md-bold text-body-md-bold text-on-surface">Kiểm thử tự động &amp; CI/CD Pipeline</span>
-                            <p class="font-body-sm text-body-sm text-outline mt-0.5">Thực hiện kiểm thử đơn vị, tự động hóa quy trình triển khai phần mềm liên tục và duy trì tính toàn vẹn phiên bản Release.</p>
-                            </div>
-                        </div>
-                        </div>
-
-                        <!-- Department Info Table Grid -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm pt-space-xs">
-                        <div class="p-space-sm rounded-lg bg-surface-container-low flex items-center justify-between">
-                            <span class="text-outline font-body-sm text-body-sm">Mã định danh nội bộ:</span>
-                            <span class="font-mono font-body-md-bold text-on-surface" id="detailDeptCode">PB-GP1</span>
-                        </div>
-                        <div class="p-space-sm rounded-lg bg-surface-container-low flex items-center justify-between">
-                            <span class="text-outline font-body-sm text-body-sm">Ngày thành lập:</span>
-                            <span class="font-body-md-bold text-on-surface">01/03/2021</span>
-                        </div>
-                        <div class="p-space-sm rounded-lg bg-surface-container-low flex items-center justify-between">
-                            <span class="text-outline font-body-sm text-body-sm">Địa điểm làm việc:</span>
-                            <span class="font-body-md-bold text-on-surface">Tầng 5, Tòa nhà LiHKn Hub</span>
-                        </div>
-                        <div class="p-space-sm rounded-lg bg-surface-container-low flex items-center justify-between">
-                            <span class="text-outline font-body-sm text-body-sm">Chỉ tiêu SLA vận hành:</span>
-                            <span class="font-body-md-bold text-tertiary">99.8% Tiến độ Sprint</span>
-                        </div>
-                        </div>
-                    </div>
-
-                    <!-- CARD 2: BAN LÃNH ĐẠO PHÒNG BAN & TRÁCH NHIỆM PHÊ DUYỆT -->
-                    <div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md">
-                        <div class="flex items-center justify-between pb-space-xs border-b border-surface-container-low">
-                        <div class="flex items-center gap-space-xs">
-                            <span class="material-symbols-outlined text-secondary text-[22px]">badge</span>
-                            <h2 class="font-headline-md text-headline-md text-on-surface font-bold">Lãnh đạo phụ trách phòng</h2>
-                        </div>
-                        <span class="font-label-sm text-label-sm text-secondary font-semibold">Theo hồ sơ phân quyền</span>
-                        </div>
-
-                        <!-- Leader 1: Trưởng phòng (Head of Department) -->
-                        <div class="p-space-md rounded-xl bg-surface-container-low flex items-center justify-between">
-                        <div class="flex items-center gap-space-md">
-                            <div class="w-12 h-12 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-lg shadow-sm">
-                            TB
-                            </div>
-                            <div class="flex flex-col">
-                            <div class="flex items-center gap-2">
-                                <span class="font-headline-sm text-headline-sm text-on-surface font-bold" id="leaderName">Trần Thị Bích</span>
-                                <span class="px-2 py-0.5 rounded bg-primary-fixed text-primary font-label-sm text-label-sm font-bold uppercase">Trưởng phòng</span>
-                            </div>
-                            <span class="font-body-sm text-body-sm text-outline mt-0.5">Mã NV: LHK-TECH-002 • Chuyên môn: Kiến trúc giải pháp (Solutions Architect)</span>
-                            <span class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-1 mt-1">
-                                <span class="material-symbols-outlined text-[16px] text-secondary">mail</span> bich.tran@lihkn.vn • 
-                                <span class="material-symbols-outlined text-[16px] text-secondary">phone</span> Ext: 8402
-                            </span>
-                            </div>
-                        </div>
-                        <span class="px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold hidden sm:inline-block">Toàn quyền phê duyệt</span>
-                        </div>
-
-                        <!-- Leader 2: Phó phòng (Deputy Head) -->
-                        <div class="p-space-md rounded-xl bg-surface-container-low flex items-center justify-between">
-                        <div class="flex items-center gap-space-md">
-                            <div class="w-12 h-12 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center font-bold text-lg shadow-sm">
-                            VN
-                            </div>
-                            <div class="flex flex-col">
-                            <div class="flex items-center gap-2">
-                                <span class="font-headline-sm text-headline-sm text-on-surface font-bold">Võ Hoài Nam</span>
-                                <span class="px-2 py-0.5 rounded bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold uppercase">Phó phòng kỹ thuật</span>
-                            </div>
-                            <span class="font-body-sm text-body-sm text-outline mt-0.5">Mã NV: LHK-TECH-014 • Phụ trách kỹ thuật &amp; Ca trực On-call 24/7</span>
-                            <span class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-1 mt-1">
-                                <span class="material-symbols-outlined text-[16px] text-secondary">mail</span> nam.vo@lihkn.vn • 
-                                <span class="material-symbols-outlined text-[16px] text-secondary">phone</span> Ext: 8412
-                            </span>
-                            </div>
-                        </div>
-                        <span class="px-3 py-1 rounded-full bg-surface-container font-label-sm text-label-sm text-outline font-medium hidden sm:inline-block">Duyệt ca &amp; Đơn phép</span>
-                        </div>
-                    </div>
-
-                    </div>
-
-                    <!-- RIGHT 5 COLS: POSITION ROSTER & ORG TREE HIERARCHY -->
-                    <div class="lg:col-span-5 flex flex-col gap-space-lg">
-
-                    <!-- CARD 3: VỊ TRÍ CÔNG VIỆC THEO QUY CHUẨN ĐẦU BÀI -->
-                    <div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md">
-                        <div class="flex items-center justify-between pb-space-xs border-b border-surface-container-low">
-                        <div class="flex items-center gap-space-xs">
-                            <span class="material-symbols-outlined text-primary text-[22px]">work</span>
-                            <h2 class="font-headline-md text-headline-md text-on-surface font-bold">Vị trí công việc trực thuộc</h2>
-                        </div>
-                        <span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold">Theo quy định</span>
-                        </div>
-
-                        <p class="font-body-sm text-body-sm text-outline">
-                        Danh sách vị trí công việc được thiết lập cho <strong class="text-primary font-semibold" id="positionsDeptLabel">Phòng Giải pháp 1</strong>:
-                        </p>
-
-                        <!-- Dynamic Position Cards for GP1 -->
-                        <div id="positionListContainer" class="flex flex-col gap-space-sm">
-                        <!-- Position 1 -->
-                        <div class="p-space-md rounded-xl bg-surface-container-low flex items-center justify-between">
-                            <div class="flex items-center gap-space-sm">
-                            <div class="w-10 h-10 rounded-lg bg-surface-container-lowest flex items-center justify-center text-primary font-bold shadow-xs">
-                                <span class="material-symbols-outlined text-[20px]">military_tech</span>
-                            </div>
-                            <div class="flex flex-col">
-                                <span class="font-body-md-bold text-body-md-bold text-on-surface">Phó, trưởng giám đốc phòng</span>
-                                <span class="font-body-sm text-body-sm text-outline">Khung chức vụ: Trưởng / Phó phòng (3 nhân sự)</span>
-                            </div>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-full bg-surface-container font-label-sm text-label-sm text-primary font-bold">Level 4-5</span>
-                        </div>
-
-                        <!-- Position 2: Kỹ sư lập trình (Đào tạo mức kỹ sư) -->
-                        <div class="p-space-md rounded-xl bg-surface-container-low flex items-center justify-between border-l-4 border-primary">
-                            <div class="flex items-center gap-space-sm">
-                            <div class="w-10 h-10 rounded-lg bg-surface-container-lowest flex items-center justify-center text-secondary font-bold shadow-xs">
-                                <span class="material-symbols-outlined text-[20px]">code</span>
-                            </div>
-                            <div class="flex flex-col">
-                                <span class="font-body-md-bold text-body-md-bold text-on-surface">Kỹ sư lập trình</span>
-                                <span class="font-body-sm text-body-sm text-primary font-medium">Được đào tạo ở mức kỹ sư (109 nhân sự)</span>
-                            </div>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-bold">Core Dev</span>
-                        </div>
-                        </div>
-
-                        <!-- Position Requirement Note -->
-                        <div class="p-space-sm rounded-lg bg-primary-fixed/30 border border-primary-fixed flex items-start gap-space-xs text-body-sm">
-                        <span class="material-symbols-outlined text-primary text-[18px] mt-0.5">info</span>
-                        <span class="text-on-surface-variant font-body-sm">
-                            Ghi chú nghiệp vụ: Vị trí Kỹ sư lập trình tại Phòng Giải pháp 1 không bắt buộc có bằng kỹ sư đại học chính quy nhưng bắt buộc vượt qua chương trình thẩm định năng lực thực hành mức kỹ sư của tập đoàn.
-                        </span>
-                        </div>
-                    </div>
-
-                    <!-- CARD 4: CƠ CẤU CHỨC VỤ 5 CẤP BẬC TẠI PHÒNG (Bảng Chức vụ) -->
-                    <div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md">
-                        <div class="flex items-center justify-between pb-space-xs border-b border-surface-container-low">
-                        <div class="flex items-center gap-space-xs">
-                            <span class="material-symbols-outlined text-tertiary text-[22px]">stairs</span>
-                            <h2 class="font-headline-md text-headline-md text-on-surface font-bold">Phân bổ 5 Cấp bậc Chức vụ</h2>
-                        </div>
-                        <span class="font-label-sm text-label-sm text-outline">Tổng: 112 NV</span>
-                        </div>
-
-                        <!-- 5 Chức vụ theo đúng đề bài: Giám đốc, Phó giám đốc, Trưởng phòng, Phó phòng, Nhân viên -->
-                        <div class="space-y-2.5">
-                        <div>
-                            <div class="flex justify-between font-label-md text-label-md mb-1">
-                            <span class="text-on-surface font-semibold">1. Giám đốc / Phó Giám đốc khối phụ trách</span>
-                            <span class="text-primary font-bold">1 người (0.9%)</span>
-                            </div>
-                            <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-                            <div class="bg-primary h-full rounded-full" style="width: 2%"></div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <div class="flex justify-between font-label-md text-label-md mb-1">
-                            <span class="text-on-surface font-semibold">2. Trưởng phòng</span>
-                            <span class="text-primary font-bold">1 người (0.9%)</span>
-                            </div>
-                            <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-                            <div class="bg-primary-container h-full rounded-full" style="width: 2%"></div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <div class="flex justify-between font-label-md text-label-md mb-1">
-                            <span class="text-on-surface font-semibold">3. Phó phòng</span>
-                            <span class="text-secondary font-bold">2 người (1.8%)</span>
-                            </div>
-                            <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-                            <div class="bg-secondary h-full rounded-full" style="width: 3.5%"></div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <div class="flex justify-between font-label-md text-label-md mb-1">
-                            <span class="text-on-surface font-semibold">4. Kỹ sư / Chuyên viên chính (Senior)</span>
-                            <span class="text-secondary font-bold">28 người (25.0%)</span>
-                            </div>
-                            <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-                            <div class="bg-secondary-container h-full rounded-full" style="width: 25%"></div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <div class="flex justify-between font-label-md text-label-md mb-1">
-                            <span class="text-on-surface font-semibold">5. Nhân viên Kỹ thuật (Đào tạo mức Kỹ sư)</span>
-                            <span class="text-tertiary font-bold">80 người (71.4%)</span>
-                            </div>
-                            <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-                            <div class="bg-tertiary-fixed-dim h-full rounded-full" style="width: 71.4%"></div>
-                            </div>
-                        </div>
-                        </div>
-
-                        <div class="pt-space-xs">
-                        <button onclick="goToStaffList()" class="w-full py-2.5 px-space-md rounded-xl bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-label-md flex items-center justify-center gap-space-xs transition-colors">
-                            <span class="material-symbols-outlined text-[18px]">list_alt</span>
-                            <span>Xem toàn bộ 112 nhân viên trong NS-023</span>
-                        </button>
-                        </div>
-                    </div>
-
-                    </div>
-
-                </div>
-
-                <!-- FOOTER AUDIT -->
-                <div class="flex flex-col sm:flex-row items-center justify-between text-outline font-body-sm text-body-sm pb-space-lg">
-                    <span class="flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-[16px] text-tertiary">lock</span>
-                    Quy định NS-022: Chức năng xem chi tiết không làm thay đổi dữ liệu cấu hình phòng ban.
+                    <span class="text-on-surface font-semibold whitespace-nowrap">
+                        Chi tiết {{ $tenPhong }} ({{ $maPhong }})
                     </span>
-                    <span>Mã hồ sơ: NS-022-ORG-DETAIL-2025</span>
+                </nav>
+
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;">
+                    <a href="{{ route('phong_ban.index') }}"
+                        style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #f1f5f9; color: #0f294a; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;">
+                        <span class="material-symbols-outlined" style="font-size: 18px;">arrow_back</span>
+                        <span>Quay lại danh sách</span>
+                    </a>
+
+                    <!-- Nút Sửa thông tin phòng ban -->
+                    <button type="button" onclick="openEditDeptModal()"
+                        style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                        <span class="material-symbols-outlined" style="font-size: 18px;">edit_square</span>
+                        <span>Sửa thông tin</span>
+                    </button>
+
+                    <!-- Nút Tạm đóng / Mở lại phòng ban -->
+                    <form method="POST" action="{{ route('phong_ban.update', ['ma_phong_ban' => $maPhong]) }}"
+                        onsubmit="return confirm('{{ $isActive ? 'Xác nhận tạm đóng ' . $tenPhong . '?' : 'Xác nhận kích hoạt hoạt động lại cho ' . $tenPhong . '?' }}')"
+                        style="margin: 0;">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="ten_phong_ban" value="{{ $tenPhong }}">
+                        <input type="hidden" name="mo_ta" value="{{ $phongBan->mo_ta ?? '' }}">
+                        <input type="hidden" name="trang_thai" value="{{ $isActive ? 0 : 1 }}">
+
+                        @if($isActive)
+                            <button type="submit"
+                                style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                                <span class="material-symbols-outlined" style="font-size: 18px;">pause_circle</span>
+                                <span>Tạm đóng phòng</span>
+                            </button>
+                        @else
+                            <button type="submit"
+                                style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                                <span class="material-symbols-outlined" style="font-size: 18px;">play_circle</span>
+                                <span>Mở lại hoạt động</span>
+                            </button>
+                        @endif
+                    </form>
+
+                    <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
+                        style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 10px; background-color: #0f294a; color: #ffffff; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;">
+                        <span class="material-symbols-outlined" style="font-size: 18px;">groups</span>
+                        <span>Danh sách nhân viên </span>
+                    </a>
                 </div>
+            </div>
+
+            <!-- TOP HERO DEPARTMENT DOSSIER -->
+            <div class="bg-surface-container-lowest p-space-lg rounded-2xl shadow-sm border border-surface-container-low flex flex-col xl:flex-row xl:items-center justify-between gap-space-lg relative overflow-hidden">
+                <div class="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-secondary-container/10 blur-3xl pointer-events-none"></div>
+
+                <div class="flex items-start sm:items-center gap-space-md z-10 min-w-0">
+                    <div class="w-16 h-16 shrink-0 rounded-2xl bg-tertiary-fixed text-tertiary flex items-center justify-center font-extrabold text-xl tracking-tight shadow-xs">
+                        {{ $maVietTat ?: 'PB' }}
+                    </div>
+
+                    <div class="flex flex-col gap-1.5 min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2.5 py-0.5 rounded-md bg-primary-fixed text-primary font-mono text-[12px] font-bold uppercase tracking-wider whitespace-nowrap">
+                                MÃ: {{ $maPhong }}
+                            </span>
+                            <span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background-color: {{ $isActive ? '#dcfce7' : '#fef3c7' }}; color: {{ $isActive ? '#15803d' : '#b45309' }}; white-space: nowrap;">
+                                <span style="width: 7px; height: 7px; border-radius: 50%; background-color: {{ $isActive ? '#16a34a' : '#d97706' }};"></span>
+                                <span>{{ $tenTrangThai }}</span>
+                            </span>
+                            <span class="font-body-sm text-outline whitespace-nowrap">
+                                 • Hồ sơ đơn vị
+                            </span>
+                        </div>
+
+                        <h1 class="font-headline-lg text-headline-lg text-primary font-bold tracking-tight">
+                            {{ $tenPhong }}
+                        </h1>
+
+                        <p class="font-body-sm text-body-sm text-on-surface-variant max-w-3xl leading-relaxed">
+                            {{ $phongBan->mo_ta ?? 'Chịu trách nhiệm thực hiện các nhiệm vụ chuyên môn, vận hành hoạt động và quản lý nhân sự trực thuộc đơn vị.' }}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Quick Metrics Strip -->
+                <div class="grid grid-cols-2 gap-3 z-10 shrink-0 self-stretch xl:self-center">
+                    <div class="px-5 py-3.5 rounded-2xl bg-surface-container-low border border-surface-container flex flex-col items-center justify-center text-center min-w-[130px]">
+                        <span class="font-label-sm text-[11px] font-bold uppercase tracking-wider text-outline whitespace-nowrap">Quy mô</span>
+                        <span class="font-headline-md text-headline-md text-primary font-extrabold mt-1">{{ $tongNhanSu }}</span>
+                        <span class="font-label-sm text-[12px] text-secondary font-semibold mt-0.5 whitespace-nowrap">Nhân sự</span>
+                    </div>
+                    <div class="px-5 py-3.5 rounded-2xl bg-surface-container-low border border-surface-container flex flex-col items-center justify-center text-center min-w-[150px]">
+                        <span class="font-label-sm text-[11px] font-bold uppercase tracking-wider text-outline whitespace-nowrap">Trực thuộc</span>
+                        <span class="font-headline-sm text-headline-sm text-tertiary font-extrabold mt-1 whitespace-nowrap">Tập đoàn LiHKn</span>
+                        <span class="font-label-sm text-[12px] text-outline mt-0.5 whitespace-nowrap">Trụ sở chính</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2 COLUMNS LAYOUT: LEFT DETAILS & RIGHT HIERARCHY -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
+
+                <!-- LEFT 7 COLS: THÔNG TIN HÀNH CHÍNH & BAN LÃNH ĐẠO -->
+                <div class="lg:col-span-7 flex flex-col gap-space-lg">
+
+                    <!-- CARD 1: THÔNG TIN HÀNH CHÍNH & MÔ TẢ NHIỆM VỤ -->
+                    <div class="bg-surface-container-lowest p-space-lg rounded-2xl shadow-sm border border-surface-container-low flex flex-col gap-space-md">
+                        <div class="flex items-center justify-between pb-space-xs border-b border-surface-container-low">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-primary text-[22px]">assignment</span>
+                                <h2 class="font-headline-md text-headline-md text-on-surface font-bold">Chức năng &amp; Nhiệm vụ cốt lõi</h2>
+                            </div>
+                            <button type="button" onclick="openEditDeptModal()"
+                                class="text-xs font-bold text-primary hover:underline cursor-pointer">
+                                Chỉnh sửa nội dung
+                            </button>
+                        </div>
+
+                        <div class="p-space-md rounded-xl bg-surface-container-low flex items-start gap-3">
+                            <span class="material-symbols-outlined text-secondary text-[22px] mt-0.5 shrink-0">description</span>
+                            <div class="flex flex-col">
+                                <span class="font-body-md-bold text-body-md-bold text-on-surface">Phạm vi hoạt động &amp; Trách nhiệm</span>
+                                <p class="font-body-sm text-body-sm text-on-surface-variant mt-1 leading-relaxed">
+                                    {{ $phongBan->mo_ta ?? 'Tổ chức triển khai kế hoạch công tác, phối hợp với các phòng ban liên quan và báo cáo định kỳ lên Ban Giám đốc.' }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Bảng thông tin định danh -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <div class="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-2">
+                                <span class="text-outline font-body-sm text-body-sm whitespace-nowrap">Mã phòng ban:</span>
+                                <span class="font-mono font-body-md-bold text-primary">{{ $maPhong }}</span>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-2">
+                                <span class="text-outline font-body-sm text-body-sm whitespace-nowrap">Tổng biên chế hiện tại:</span>
+                                <span class="font-body-md-bold text-on-surface">{{ $tongNhanSu }} nhân sự</span>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-2">
+                                <span class="text-outline font-body-sm text-body-sm whitespace-nowrap">Trạng thái vận hành:</span>
+                                <span class="font-body-md-bold" style="color: {{ $isActive ? '#15803d' : '#b45309' }};">
+                                    {{ $tenTrangThai }}
+                                </span>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-2">
+                                <span class="text-outline font-body-sm text-body-sm whitespace-nowrap">Đầu mối quản lý:</span>
+                                <span class="font-body-md-bold text-on-surface truncate">{{ $truongPhong->ho_va_ten ?? 'Chưa bổ nhiệm' }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CARD 2: LÃNH ĐẠO PHỤ TRÁCH PHÒNG -->
+                    <div class="bg-surface-container-lowest p-space-lg rounded-2xl shadow-sm border border-surface-container-low flex flex-col gap-space-md">
+                        <div class="flex items-center justify-between pb-space-xs border-b border-surface-container-low">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-secondary text-[22px]">badge</span>
+                                <h2 class="font-headline-md text-headline-md text-on-surface font-bold">Lãnh đạo phụ trách phòng</h2>
+                            </div>
+                            <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
+                                class="font-label-sm text-label-sm text-secondary hover:underline font-semibold">
+                                Thay đổi / Bổ nhiệm →
+                            </a>
+                        </div>
+
+                        @if($truongPhong)
+                            @php
+                                $tpParts = preg_split('/\s+/', trim($truongPhong->ho_va_ten));
+                                $tpInitials = count($tpParts) >= 2
+                                    ? mb_substr($tpParts[0], 0, 1) . mb_substr(end($tpParts), 0, 1)
+                                    : mb_substr($truongPhong->ho_va_ten, 0, 2);
+                            @endphp
+                            <div class="p-space-md rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                style="background-color: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b;">
+                                <div class="flex items-center gap-3.5">
+                                    <div class="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center font-bold text-base shadow-xs"
+                                        style="background-color: #f59e0b; color: #ffffff;">
+                                        {{ mb_strtoupper($tpInitials) }}
+                                    </div>
+                                    <div class="flex flex-col">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="font-headline-sm text-headline-sm font-bold" style="color: #78350f;">
+                                                {{ $truongPhong->ho_va_ten }}
+                                            </span>
+                                            <span class="px-2.5 py-0.5 rounded-md font-label-sm text-[11px] font-bold uppercase"
+                                                style="background-color: #f59e0b; color: #ffffff;">
+                                                Trưởng phòng
+                                            </span>
+                                        </div>
+                                        <span class="font-body-sm text-body-sm text-outline mt-0.5">
+                                            Mã NV: <strong>{{ $truongPhong->ma_nhan_vien }}</strong>
+                                            • Vị trí: {{ $truongPhong->viTriCongViec->ten_vi_tri ?? 'Trưởng phòng' }}
+                                        </span>
+                                        <span class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-3 flex-wrap mt-1">
+                                            <span class="inline-flex items-center gap-1">
+                                                <span class="material-symbols-outlined text-[15px] text-secondary">mail</span>
+                                                {{ $truongPhong->email ?? 'Chưa cập nhật' }}
+                                            </span>
+                                            <span class="inline-flex items-center gap-1">
+                                                <span class="material-symbols-outlined text-[15px] text-secondary">phone</span>
+                                                {{ $truongPhong->so_di_dong ?? 'Chưa cập nhật' }}
+                                            </span>
+                                        </span>
+                                    </div>
+                                </div>
+                                <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-label-sm text-label-sm font-bold self-start sm:self-center whitespace-nowrap">
+                                    Quản lý trực tiếp
+                                </span>
+                            </div>
+                        @else
+                            <div class="p-space-md rounded-xl bg-surface-container-low text-outline font-body-sm flex items-center justify-between">
+                                <span>Phòng ban hiện chưa bổ nhiệm Trưởng phòng.</span>
+                                <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
+                                    class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-semibold text-xs">
+                                    Bổ nhiệm ngay
+                                </a>
+                            </div>
+                        @endif
+
+                        @foreach($lanhDaoKhac as $ld)
+                            @php
+                                $ldParts = preg_split('/\s+/', trim($ld->ho_va_ten));
+                                $ldInitials = count($ldParts) >= 2
+                                    ? mb_substr($ldParts[0], 0, 1) . mb_substr(end($ldParts), 0, 1)
+                                    : mb_substr($ld->ho_va_ten, 0, 2);
+                            @endphp
+                            <div class="p-space-md rounded-xl bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="flex items-center gap-3.5">
+                                    <div class="w-12 h-12 shrink-0 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-base shadow-xs">
+                                        {{ mb_strtoupper($ldInitials) }}
+                                    </div>
+                                    <div class="flex flex-col">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="font-headline-sm text-headline-sm text-on-surface font-bold">
+                                                {{ $ld->ho_va_ten }}
+                                            </span>
+                                            <span class="px-2.5 py-0.5 rounded-md bg-indigo-100 text-indigo-900 font-label-sm text-[11px] font-bold uppercase">
+                                                {{ $ld->chucVu->ten_chuc_vu ?? 'Quản lý' }}
+                                            </span>
+                                        </div>
+                                        <span class="font-body-sm text-body-sm text-outline mt-0.5">
+                                            Mã NV: <strong>{{ $ld->ma_nhan_vien }}</strong>
+                                            • {{ $ld->email ?? '' }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                </div>
+
+                <!-- RIGHT 5 COLS: VỊ TRÍ CÔNG VIỆC & PHÂN BỔ CHỨC VỤ THỰC TẾ -->
+                <div class="lg:col-span-5 flex flex-col gap-space-lg">
+
+                    <!-- CARD 3: VỊ TRÍ CÔNG VIỆC TRỰC THUỘC -->
+                    <div class="bg-surface-container-lowest p-space-lg rounded-2xl shadow-sm border border-surface-container-low flex flex-col gap-space-md">
+                        <div class="flex items-center justify-between pb-space-xs border-b border-surface-container-low">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-primary text-[22px]">work</span>
+                                <h2 class="font-headline-md text-headline-md text-on-surface font-bold">Vị trí công việc</h2>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold">
+                                {{ $thongKeViTri->count() }} nhóm vị trí
+                            </span>
+                        </div>
+
+                        <div class="flex flex-col gap-2.5">
+                            @forelse($thongKeViTri as $tenViTri => $soLuong)
+                                <div class="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div class="w-10 h-10 shrink-0 rounded-lg bg-surface-container-lowest flex items-center justify-center text-primary shadow-2xs">
+                                            <span class="material-symbols-outlined text-[20px]">badge</span>
+                                        </div>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="font-body-md-bold text-body-md-bold text-on-surface truncate">
+                                                {{ $tenViTri }}
+                                            </span>
+                                            <span class="font-body-sm text-[12px] text-outline">
+                                                Biên chế hiện tại: {{ $soLuong }} nhân sự
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm font-bold whitespace-nowrap shrink-0">
+                                        {{ $soLuong }} NV
+                                    </span>
+                                </div>
+                            @empty
+                                <div class="py-6 text-center text-outline font-body-sm">
+                                    Chưa có dữ liệu vị trí công việc trong phòng này.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+
+                    <!-- CARD 4: PHÂN BỔ THEO CHỨC VỤ -->
+                    <div class="bg-surface-container-lowest p-space-lg rounded-2xl shadow-sm border border-surface-container-low flex flex-col gap-space-md">
+                        <div class="flex items-center justify-between pb-space-xs border-b border-surface-container-low">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-tertiary text-[22px]">stairs</span>
+                                <h2 class="font-headline-md text-headline-md text-on-surface font-bold">Phân bổ theo Chức vụ</h2>
+                            </div>
+                            <span class="font-label-sm text-label-sm text-outline font-semibold">Tổng: {{ $tongNhanSu }} NV</span>
+                        </div>
+
+                        <div class="flex flex-col gap-3">
+                            @forelse($thongKeChucVu as $tenCv => $slCv)
+                                @php
+                                    $tyLe = $tongNhanSu > 0 ? round(($slCv / $tongNhanSu) * 100, 1) : 0;
+                                @endphp
+                                <div>
+                                    <div class="flex justify-between font-label-md text-label-md mb-1">
+                                        <span class="text-on-surface font-semibold">{{ $tenCv }}</span>
+                                        <span class="text-primary font-bold">{{ $slCv }} người ({{ $tyLe }}%)</span>
+                                    </div>
+                                    <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
+                                        <div class="bg-primary h-full rounded-full" style="width: {{ max($tyLe, 3) }}%"></div>
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="py-4 text-center text-outline font-body-sm">
+                                    Chưa có nhân sự trong phòng ban.
+                                </div>
+                            @endforelse
+                        </div>
+
+                        <div class="pt-2">
+                            <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
+                                class="w-full py-2.5 px-space-md rounded-xl bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md font-semibold flex items-center justify-center gap-2 transition-colors shadow-xs">
+                                <span class="material-symbols-outlined text-[18px]">groups</span>
+                                <span>Quản lý danh sách nhân viên ({{ $tongNhanSu }})</span>
+                            </a>
+                        </div>
+                    </div>
 
                 </div>
             </div>
-            
 
         </div>
-
-            <script>
-                const deptDatabase = {
-                "PB-GP1": {
-                    code: "PB-GP1",
-                    name: "Phòng Giải pháp 1",
-                    status: "Đang hoạt động",
-                    est: "01/03/2021",
-                    staff: 112,
-                    logo: "GP1",
-                    logoBg: "bg-tertiary-fixed text-tertiary",
-                    leader: "Trần Thị Bích",
-                    desc: "Chịu trách nhiệm nghiên cứu kiến trúc hệ thống, phát triển các giải pháp phần mềm lõi SaaS Enterprise, ứng dụng HRM trên nền tảng Cloud và xây dựng chuẩn kỹ thuật phần mềm toàn tập đoàn LiHKn.",
-                    positions: [
-                    { title: "Phó, trưởng giám đốc phòng", meta: "Khung chức vụ: Trưởng / Phó phòng (3 nhân sự)", badge: "Level 4-5" },
-                    { title: "Kỹ sư lập trình", meta: "Được đào tạo ở mức kỹ sư (109 nhân sự)", badge: "Core Dev", highlight: true }
-                    ]
-                },
-                "PB-GP2": {
-                    code: "PB-GP2",
-                    name: "Phòng Giải pháp 2",
-                    status: "Đang hoạt động",
-                    est: "10/06/2021",
-                    staff: 50,
-                    logo: "GP2",
-                    logoBg: "bg-surface-container-highest text-primary",
-                    leader: "Đặng Quốc Hưng",
-                    desc: "Đảm bảo hạ tầng máy chủ Cloud, cơ sở dữ liệu lớn, an ninh mạng bảo mật thông tin, triển khai tích hợp và tư vấn giải pháp chuyển đổi số cho doanh nghiệp.",
-                    positions: [
-                    { title: "Phó, giám đốc phòng", meta: "Quản lý điều hành phòng hạ tầng & an ninh", badge: "Level 4-5" },
-                    { title: "Kỹ sư quản trị hệ thống (Sysadmin)", meta: "Vận hành máy chủ Linux/Cloud & Cluster", badge: "Infrastructure" },
-                    { title: "Kỹ sư cơ sở dữ liệu (DBA)", meta: "Tối ưu hóa PostgreSQL, Redis và sao lưu DB", badge: "Data" },
-                    { title: "Kỹ sư an toàn thông tin (CyberSec)", meta: "Giám sát WAF, phòng chống xâm nhập & SOC", badge: "Security" },
-                    { title: "Chuyên viên tư vấn giải pháp", meta: "Tư vấn kiến trúc chuyển đổi số doanh nghiệp", badge: "Consulting" },
-                    { title: "Chuyên viên tích hợp", meta: "Tích hợp API ERP, SSO và đối tác thanh toán", badge: "Integration" },
-                    { title: "Chuyên viên hỗ trợ phát triển", meta: "DevOps & Hỗ trợ môi trường Staging/Prod", badge: "Support" }
-                    ]
-                },
-                "PB-KD": {
-                    code: "PB-KD",
-                    name: "Phòng Kinh doanh",
-                    status: "Đang hoạt động",
-                    est: "15/01/2021",
-                    staff: 45,
-                    logo: "KD",
-                    logoBg: "bg-secondary-fixed text-secondary",
-                    leader: "Trần Tuấn Anh",
-                    desc: "Đẩy mạnh phát triển thị trường giải pháp phần mềm, quản lý quan hệ khách hàng doanh nghiệp B2B, phát triển dự án và xúc tiến hợp đồng kinh tế.",
-                    positions: [
-                    { title: "Phó, giám đốc phòng", meta: "Điều hành chiến lược kinh doanh doanh nghiệp", badge: "Level 4-5" },
-                    { title: "Chuyên viên kinh doanh (Sales B2B)", meta: "Phát triển thị trường & Chăm sóc khách hàng", badge: "Sales" },
-                    { title: "Chuyên viên hỗ trợ dự án", meta: "Điều phối hồ sơ thầu & Nghiệm thu hợp đồng", badge: "Project" }
-                    ]
-                },
-                "PB-TH": {
-                    code: "PB-TH",
-                    name: "Phòng Tổng hợp",
-                    status: "Đang hoạt động",
-                    est: "15/01/2021",
-                    staff: 38,
-                    logo: "TH",
-                    logoBg: "bg-primary-fixed text-primary",
-                    leader: "Lê Hoàng Mai",
-                    desc: "Chịu trách nhiệm quản trị vận hành nhân sự (HR), quản trị tài chính kế toán, hành chính văn phòng và đội ngũ vận chuyển hậu cần doanh nghiệp.",
-                    positions: [
-                    { title: "Phó, giám đốc phòng", meta: "Điều hành khối hành chính - tài chính - HR", badge: "Level 4-5" },
-                    { title: "Nhân viên tổng hợp (HR)", meta: "Tuyển dụng, đào tạo, C&B và chấm công", badge: "HR & Ops" },
-                    { title: "Nhân viên kế toán", meta: "Kế toán tổng hợp, tiền lương & hóa đơn thuế", badge: "Finance" },
-                    { title: "Nhân viên Lái xe", meta: "Đội xe công vụ & Hậu cần di chuyển", badge: "Logistics" }
-                    ]
-                }
-                };
-
-                function showToast(msg) {
-                const toast = document.getElementById('toastMessage');
-                const text = document.getElementById('toastText');
-                if (!toast || !text) return;
-                text.innerText = msg;
-                toast.classList.remove('translate-y-24', 'opacity-0', 'pointer-events-none');
-                toast.classList.add('translate-y-0', 'opacity-100');
-                setTimeout(() => {
-                    toast.classList.remove('translate-y-0', 'opacity-100');
-                    toast.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
-                }, 3000);
-                }
-
-                function switchDepartmentView(deptCode) {
-                const data = deptDatabase[deptCode];
-                if (!data) return;
-
-                document.getElementById('breadcrumbDeptName').innerText = `Chi tiết ${data.name} (${data.code})`;
-                document.getElementById('deptHeroTitle').innerText = data.name;
-                document.getElementById('deptHeroCode').innerText = `MÃ: ${data.code}`;
-                document.getElementById('deptHeroDesc').innerText = data.desc;
-                document.getElementById('deptHeroCount').innerText = data.staff;
-                document.getElementById('deptHeroEst').innerText = `Thành lập: ${data.est}`;
-                document.getElementById('deptLogoBadge').innerText = data.logo;
-                document.getElementById('detailDeptCode').innerText = data.code;
-                document.getElementById('positionsDeptLabel').innerText = data.name;
-                document.getElementById('leaderName').innerText = data.leader;
-
-                // Render positions list
-                const container = document.getElementById('positionListContainer');
-                container.innerHTML = data.positions.map(p => `
-                    <div class="p-space-md rounded-xl bg-surface-container-low flex items-center justify-between ${p.highlight ? 'border-l-4 border-primary' : ''}">
-                    <div class="flex items-center gap-space-sm">
-                        <div class="w-10 h-10 rounded-lg bg-surface-container-lowest flex items-center justify-center text-primary font-bold shadow-xs">
-                        <span class="material-symbols-outlined text-[20px]">${p.highlight ? 'code' : 'work'}</span>
-                        </div>
-                        <div class="flex flex-col">
-                        <span class="font-body-md-bold text-body-md-bold text-on-surface">${p.title}</span>
-                        <span class="font-body-sm text-body-sm ${p.highlight ? 'text-primary font-medium' : 'text-outline'}">${p.meta}</span>
-                        </div>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full bg-surface-container font-label-sm text-label-sm text-primary font-bold">${p.badge}</span>
-                    </div>
-                `).join('');
-
-                showToast(`Đã chuyển thông tin sang ${data.name}`);
-                }
-
-                function historyBack() {
-                showToast('Đang điều hướng quay lại NS-021: Danh sách phòng ban...');
-                }
-
-                function goToStaffList() {
-                const sel = document.getElementById('switchDeptSelect');
-                const val = sel ? sel.value : 'PB-GP1';
-                showToast(`Đang chuyển hướng xem Danh sách nhân viên thuộc ${val} (NS-023)...`);
-                }
-            </script>
     </div>
 
+    <!-- MODAL CHỈNH SỬA THÔNG TIN & TRẠNG THÁI PHÒNG BAN -->
+    <div id="modalEditDeptShow" class="fixed inset-0 hidden items-center justify-center"
+        style="position: fixed; inset: 0; z-index: 9999; background-color: rgba(15, 23, 42, 0.6); padding: 16px;">
+        <div class="bg-white rounded-2xl shadow-2xl w-full" style="max-width: 520px; overflow: hidden;">
+            <div style="padding: 18px 22px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 38px; height: 38px; border-radius: 10px; background-color: #dbeafe; color: #1d4ed8; display: flex; align-items: center; justify-content: center;">
+                        <span class="material-symbols-outlined" style="font-size: 20px;">edit_square</span>
+                    </div>
+                    <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #0f294a;">Chỉnh sửa thông tin Phòng ban</h3>
+                </div>
+                <button type="button" onclick="closeEditDeptModal()" style="background: none; border: none; color: #64748b; cursor: pointer;">
+                    <span class="material-symbols-outlined" style="font-size: 22px;">close</span>
+                </button>
+            </div>
 
+            <form method="POST" action="{{ route('phong_ban.update', ['ma_phong_ban' => $maPhong]) }}"
+                style="padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
+                @csrf
+                @method('PUT')
 
+                <div>
+                    <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
+                        Mã phòng ban
+                    </label>
+                    <input type="text" value="{{ $maPhong }}" disabled
+                        style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #e2e8f0; background-color: #f8fafc; color: #64748b; font-size: 13.5px; font-family: monospace;" />
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
+                        Tên phòng ban <span style="color: #dc2626;">*</span>
+                    </label>
+                    <input type="text" name="ten_phong_ban" value="{{ $tenPhong }}" required
+                        style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13.5px;" />
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
+                        Trạng thái hoạt động
+                    </label>
+                    <select name="trang_thai" style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13.5px;">
+                        <option value="1" {{ $isActive ? 'selected' : '' }}>Đang hoạt động</option>
+                        <option value="0" {{ !$isActive ? 'selected' : '' }}>Tạm đóng phòng</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
+                        Mô tả chức năng, nhiệm vụ
+                    </label>
+                    <textarea name="mo_ta" rows="4"
+                        style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13.5px; resize: vertical;">{{ $phongBan->mo_ta ?? '' }}</textarea>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; border-top: 1px solid #f1f5f9;">
+                    <button type="button" onclick="closeEditDeptModal()"
+                        style="padding: 9px 16px; border-radius: 10px; background-color: #f1f5f9; color: #334155; font-size: 13px; font-weight: 700; border: none; cursor: pointer;">
+                        Hủy
+                    </button>
+                    <button type="submit"
+                        style="padding: 9px 18px; border-radius: 10px; background-color: #0f294a; color: #ffffff; font-size: 13px; font-weight: 700; border: none; cursor: pointer;">
+                        Lưu thay đổi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openEditDeptModal() {
+            const modal = document.getElementById('modalEditDeptShow');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeEditDeptModal() {
+            const modal = document.getElementById('modalEditDeptShow');
+            if (modal) {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+            }
+        }
+    </script>
 @endsection
-
-

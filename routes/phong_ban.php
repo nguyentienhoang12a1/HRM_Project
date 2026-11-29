@@ -3,19 +3,43 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PhongBanController;
 
-
-
+// NS-021: Danh sách phòng ban
 Route::get('/phong-ban', [PhongBanController::class, 'index'])
-    ->middleware([
-        'CheckPermission:NS_021',
-        'CheckScope:NS_021',
-    ])
+    ->middleware(['CheckPermission:NS_021', 'CheckScope:NS_021'])
     ->name('phong_ban.index');
 
-
-Route::get('/phong-ban-index-show', [PhongBanController::class, 'show'])
-    ->middleware([
-        'CheckPermission:NS_022',
-        'CheckScope:NS_022',
-    ])
+// NS-022: Chi tiết từng phòng ban
+Route::get('/phong-ban-index-show/{ma_phong_ban?}', [PhongBanController::class, 'show'])
+    ->middleware(['CheckPermission:NS_022', 'CheckScope:NS_022'])
     ->name('phong_ban.index_show');
+
+// NS-023: Danh sách nhân viên từng phòng ban
+Route::get('/phong-ban-nhan-vien/{ma_phong_ban?}', [PhongBanController::class, 'nhanVien'])
+    ->middleware(['CheckPermission:NS_023', 'CheckScope:NS_023'])
+    ->name('phong_ban.nhan_vien');
+
+// Các thao tác quản lý nhân sự trong phòng ban
+Route::post('/phong-ban/{ma_phong_ban}/them-nhan-vien', [PhongBanController::class, 'themNhanVien'])
+    ->middleware(['CheckPermission:NS_023', 'CheckScope:NS_023'])
+    ->name('phong_ban.them_nhan_vien');
+
+Route::post('/phong-ban/{ma_phong_ban}/bo-nhiem-truong-phong', [PhongBanController::class, 'boNhiemTruongPhong'])
+    ->middleware(['CheckPermission:NS_023', 'CheckScope:NS_023'])
+    ->name('phong_ban.bo_nhiem_truong_phong');
+
+Route::delete('/phong-ban/{ma_phong_ban}/xoa-nhan-vien/{ma_nhan_vien}', [PhongBanController::class, 'xoaNhanVien'])
+    ->middleware(['CheckPermission:NS_023', 'CheckScope:NS_023'])
+    ->name('phong_ban.xoa_nhan_vien');
+
+// Quản lý CRUD Phòng ban
+Route::post('/phong-ban', [PhongBanController::class, 'store'])
+    ->middleware(['CheckPermission:NS_021', 'CheckScope:NS_021'])
+    ->name('phong_ban.store');
+
+Route::put('/phong-ban/{ma_phong_ban}', [PhongBanController::class, 'update'])
+    ->middleware(['CheckPermission:NS_021', 'CheckScope:NS_021'])
+    ->name('phong_ban.update');
+
+Route::delete('/phong-ban/{ma_phong_ban}', [PhongBanController::class, 'destroy'])
+    ->middleware(['CheckPermission:NS_021', 'CheckScope:NS_021'])
+    ->name('phong_ban.destroy');
