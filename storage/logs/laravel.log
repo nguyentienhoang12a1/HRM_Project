@@ -16789,3 +16789,7 @@ Stack trace:
 #35 E:/Laragon/www/du_an/HRM_Project/artisan(16): Illuminate/Foundation/Application->handleCommand()
 #36 {main}
 "} 
+[2026-11-30 08:06:36] local.ERROR: Maximum execution time of 30 seconds exceeded {"exception":"[object] (Symfony\\Component\\ErrorHandler\\Error\\FatalError(code: 0): Maximum execution time of 30 seconds exceeded at E:/Laragon/www/du_an/HRM_Project/vendor/laravel/framework/src/Illuminate/Routing/Route.php:3)
+[stacktrace]
+#0 {main}
+"} 

@@ -433,11 +433,16 @@
         </div>
     </div>
 
-    <!-- MODAL 2: THÊM HOẶC ĐIỀU CHUYỂN NHÂN VIÊN VÀO PHÒNG (1 THANH CUỘN DUY NHẤT) -->
+    <!-- MODAL 2: THÊM HOẶC ĐIỀU CHUYỂN NHÂN VIÊN VÀO PHÒNG (CÓ TAB LỌC CHƯA CÓ PHÒNG / ĐÃ CÓ PHÒNG) -->
+    @php
+        $soChuaCoPhong = $nhanVienKhaDung->whereNull('ma_phong_ban')->count();
+        $soDaCoPhong = $nhanVienKhaDung->whereNotNull('ma_phong_ban')->count();
+    @endphp
+
     <div id="modalThemNhanVien" class="fixed inset-0 hidden items-center justify-center"
         style="position: fixed; inset: 0; z-index: 9999; background-color: rgba(15, 23, 42, 0.6); padding: 16px;">
         <div class="bg-white rounded-2xl shadow-2xl w-full"
-            style="max-width: 600px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden;">
+            style="max-width: 620px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden;">
             
             <!-- Header cố định -->
             <div style="padding: 18px 22px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;">
@@ -455,17 +460,38 @@
                 </button>
             </div>
 
-            <!-- Ô tìm kiếm nhanh nhân sự khả dụng -->
-            <div style="padding: 12px 22px; border-bottom: 1px solid #f1f5f9; background-color: #f8fafc; flex-shrink: 0;">
+            <!-- Ô tìm kiếm + Cụm nút Tab lọc (Tất cả / Chưa có phòng / Đã có phòng) -->
+            <div style="padding: 12px 22px; border-bottom: 1px solid #e2e8f0; background-color: #f8fafc; display: flex; flex-direction: column; gap: 10px; flex-shrink: 0;">
                 <input type="text" id="searchAvailableStaffInput" oninput="filterAvailableStaff()"
                     placeholder="Gõ tên hoặc mã nhân viên để lọc nhanh..."
                     style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13px; background-color: #ffffff;" />
+
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" id="btnFilterAll" onclick="setStaffFilterType('ALL')"
+                        style="padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid #0f294a; background-color: #0f294a; color: #ffffff;">
+                        Tất cả ({{ $nhanVienKhaDung->count() }})
+                    </button>
+
+                    <button type="button" id="btnFilterUnassigned" onclick="setStaffFilterType('UNASSIGNED')"
+                        style="padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid #cbd5e1; background-color: #ffffff; color: #334155;">
+                        Chưa có phòng ({{ $soChuaCoPhong }})
+                    </button>
+
+                    <button type="button" id="btnFilterAssigned" onclick="setStaffFilterType('ASSIGNED')"
+                        style="padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid #cbd5e1; background-color: #ffffff; color: #334155;">
+                        Đã có phòng ({{ $soDaCoPhong }})
+                    </button>
+                </div>
             </div>
 
-            <!-- Danh sách nhân sự khả dụng (1 thanh cuộn duy nhất tại đây) -->
+            <!-- Danh sách nhân sự khả dụng (1 thanh cuộn duy nhất) -->
             <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 14px 22px; display: flex; flex-direction: column; gap: 10px;">
                 @forelse($nhanVienKhaDung as $nvKd)
+                    @php
+                        $hasDept = !empty($nvKd->ma_phong_ban);
+                    @endphp
                     <div class="available-staff-item"
+                        data-type="{{ $hasDept ? 'ASSIGNED' : 'UNASSIGNED' }}"
                         data-search="{{ mb_strtolower($nvKd->ma_nhan_vien . ' ' . $nvKd->ho_va_ten . ' ' . ($nvKd->phongBan->ten_phong_ban ?? 'chưa phân phòng')) }}"
                         style="padding: 12px 14px; border-radius: 12px; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                         
@@ -475,8 +501,8 @@
                             </div>
                             <div style="font-size: 12px; color: #64748b; margin-top: 2px;">
                                 {{ $nvKd->chucVu->ten_chuc_vu ?? 'Nhân viên' }} •
-                                @if($nvKd->phongBan)
-                                    <span style="color: #b45309; font-weight: 600;">Đang ở: {{ $nvKd->phongBan->ten_phong_ban }}</span>
+                                @if($hasDept)
+                                    <span style="color: #b45309; font-weight: 600;">Đang ở: {{ $nvKd->phongBan->ten_phong_ban ?? $nvKd->ma_phong_ban }}</span>
                                 @else
                                     <span style="color: #15803d; font-weight: 600;">Chưa phân phòng</span>
                                 @endif
@@ -487,8 +513,8 @@
                             @csrf
                             <input type="hidden" name="ma_nhan_vien" value="{{ $nvKd->ma_nhan_vien }}">
                             <button type="submit"
-                                style="padding: 7px 14px; border-radius: 9px; background-color: #0f294a; color: #ffffff; font-size: 12px; font-weight: 700; border: none; cursor: pointer;">
-                                {{ $nvKd->phongBan ? 'Điều chuyển' : 'Thêm vào phòng' }}
+                                style="padding: 7px 14px; border-radius: 9px; background-color: {{ $hasDept ? '#0f294a' : '#15803d' }}; color: #ffffff; font-size: 12px; font-weight: 700; border: none; cursor: pointer;">
+                                {{ $hasDept ? 'Điều chuyển' : 'Thêm vào phòng' }}
                             </button>
                         </form>
                     </div>
@@ -497,6 +523,10 @@
                         Tất cả nhân viên trong công ty đã thuộc phòng ban này.
                     </div>
                 @endforelse
+
+                <div id="emptyFilteredStaffMsg" style="display: none; padding: 24px; text-align: center; color: #64748b; font-size: 13.5px;">
+                    Không có nhân viên nào phù hợp với điều kiện lọc hiện tại.
+                </div>
             </div>
 
             <!-- Footer cố định -->
@@ -548,6 +578,59 @@
                 const text = item.getAttribute('data-search') || '';
                 item.style.display = (!kw || text.includes(kw)) ? 'flex' : 'none';
             });
+        }
+        // Khung thêm nhân viên
+        let currentStaffFilterType = 'ALL';
+
+        function setStaffFilterType(type) {
+            currentStaffFilterType = type;
+
+            const tabs = {
+                ALL: document.getElementById('btnFilterAll'),
+                UNASSIGNED: document.getElementById('btnFilterUnassigned'),
+                ASSIGNED: document.getElementById('btnFilterAssigned'),
+            };
+
+            Object.entries(tabs).forEach(([key, btn]) => {
+                if (!btn) return;
+                if (key === type) {
+                    btn.style.backgroundColor = '#0f294a';
+                    btn.style.color = '#ffffff';
+                    btn.style.borderColor = '#0f294a';
+                } else {
+                    btn.style.backgroundColor = '#ffffff';
+                    btn.style.color = '#334155';
+                    btn.style.borderColor = '#cbd5e1';
+                }
+            });
+
+            filterAvailableStaff();
+        }
+
+        function filterAvailableStaff() {
+            const kw = (document.getElementById('searchAvailableStaffInput')?.value || '').toLowerCase().trim();
+            const items = document.querySelectorAll('.available-staff-item');
+            let visibleCount = 0;
+
+            items.forEach(item => {
+                const text = item.getAttribute('data-search') || '';
+                const itemType = item.getAttribute('data-type') || 'ALL';
+
+                const matchKeyword = !kw || text.includes(kw);
+                const matchType = (currentStaffFilterType === 'ALL') || (itemType === currentStaffFilterType);
+
+                if (matchKeyword && matchType) {
+                    item.style.display = 'flex';
+                    visibleCount++;
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+
+            const emptyMsg = document.getElementById('emptyFilteredStaffMsg');
+            if (emptyMsg && items.length > 0) {
+                emptyMsg.style.display = visibleCount === 0 ? 'block' : 'none';
+            }
         }
     </script>
 @endsection
