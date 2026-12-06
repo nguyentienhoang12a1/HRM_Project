@@ -17,10 +17,30 @@ class PhongBan extends Model
     protected $fillable = [
         'ma_phong_ban',
         'ten_phong_ban',
+        'ma_don_vi',
         'ma_truong_phong',
         'mo_ta',
+        'ngay_thanh_lap',
         'trang_thai',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'ngay_thanh_lap' => 'date',
+            'trang_thai' => 'boolean',
+        ];
+    }
+
+    public function donVi(): BelongsTo
+    {
+        return $this->belongsTo(DonVi::class, 'ma_don_vi', 'ma_don_vi');
+    }
+
+    public function boPhans(): HasMany
+    {
+        return $this->hasMany(BoPhan::class, 'ma_phong_ban', 'ma_phong_ban');
+    }
 
     
     // Một phòng ban có nhiều phòng ban chức vụ

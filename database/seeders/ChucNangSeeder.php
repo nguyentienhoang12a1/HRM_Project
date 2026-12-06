@@ -102,7 +102,7 @@ class ChucNangSeeder extends Seeder
         ];
 
         foreach ($chucNangs as $chucNang) {
-            DB::table('chucnang')->updateOrInsert(
+            DB::table('ChucNang')->updateOrInsert(
                 ['ma_chuc_nang' => $chucNang['ma_chuc_nang']],
                 $chucNang
             );

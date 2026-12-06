@@ -6,8 +6,13 @@ use App\Http\Controllers\Auth\OTPController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\ChamCongController;
 use App\Http\Controllers\LoginController;
-use App\Http\Controllers\NhanVienController;
+use App\Http\Controllers\ThongBaoController;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Models\HoSoChoPheDuyet;
+use App\Models\NhanVien;
+use App\Models\NhatKyHeThong;
+use App\Models\PhongBan;
+use App\Models\YeuCauCapNhatNhanVien;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -79,27 +84,56 @@ Route::middleware(['auth', 'permission.scope'])->group(function () {
 
     // 5 Trang chủ theo vai trò
     Route::get('/admin/home', function () {
-        abort_unless(in_array('VT_Admin', session('user_roles', []), true), 403);
-        return view('pages.Index_Admin');
+        $user = Auth::user();
+        abort_unless(
+            in_array('VT_Admin', session('user_roles', []), true)
+                || ($user && method_exists($user, 'hasRole') && $user->hasRole('VT_Admin')),
+            403
+        );
+        $pendingNewCount = HoSoChoPheDuyet::where('trang_thai', HoSoChoPheDuyet::TRANG_THAI_CHO_DUYET)->count();
+        $pendingUpdateCount = YeuCauCapNhatNhanVien::where('trang_thai', YeuCauCapNhatNhanVien::TRANG_THAI_CHO_DUYET)->count();
+        $recentLogs = NhatKyHeThong::with('taiKhoan.nhanVien')->latest('id')->take(8)->get();
+
+        return view('pages.Index_Admin', compact('pendingNewCount', 'pendingUpdateCount', 'recentLogs'));
     })->name('pages.admin');
 
     Route::get('/giam-doc/home', function () {
-        abort_unless(in_array('VT_GiamDoc', session('user_roles', []), true), 403);
+        $user = Auth::user();
+        abort_unless(
+            in_array('VT_GiamDoc', session('user_roles', []), true)
+                || ($user && method_exists($user, 'hasRole') && $user->hasRole('VT_GiamDoc')),
+            403
+        );
         return view('pages.Index_GiamDoc');
     })->name('pages.giamdoc');
 
     Route::get('/hr/home', function () {
-        abort_unless(in_array('VT_HR', session('user_roles', []), true), 403);
+        $user = Auth::user();
+        abort_unless(
+            in_array('VT_HR', session('user_roles', []), true)
+                || ($user && method_exists($user, 'hasRole') && $user->hasRole('VT_HR')),
+            403
+        );
         return view('pages.Index_HR');
     })->name('pages.hr');
 
     Route::get('/truong-phong/home', function () {
-        abort_unless(in_array('VT_TruongPhong', session('user_roles', []), true), 403);
+        $user = Auth::user();
+        abort_unless(
+            in_array('VT_TruongPhong', session('user_roles', []), true)
+                || ($user && method_exists($user, 'hasRole') && $user->hasRole('VT_TruongPhong')),
+            403
+        );
         return view('pages.Index_TruongPhong');
     })->name('pages.truongphong');
 
     Route::get('/nhan-vien/home', function () {
-        abort_unless(in_array('VT_NhanVien', session('user_roles', []), true), 403);
+        $user = Auth::user();
+        abort_unless(
+            in_array('VT_NhanVien', session('user_roles', []), true)
+                || ($user && method_exists($user, 'hasRole') && $user->hasRole('VT_NhanVien')),
+            403
+        );
         return view('pages.Index_NhanVien');
     })->name('pages.nhanvien');
 
@@ -107,19 +141,15 @@ Route::middleware(['auth', 'permission.scope'])->group(function () {
     Route::get('/change-password', [PasswordController::class, 'showChangePasswordForm'])->name('password.change.form');
     Route::post('/change-password', [PasswordController::class, 'updatePassword'])->name('password.change.submit');
 
-    // CRUD Quản lý Nhân viên
-    Route::middleware('permission.scope:MA_CHUC_NANG_NHAN_VIEN')
-        ->group(function () {
-            Route::resource('nhanvien', NhanVienController::class)
-                ->parameters([
-                    'nhanvien' => 'ma_nhan_vien',
-                ]);
-        });
+    // Thông báo cá nhân
+    Route::get('/thong-bao', [ThongBaoController::class, 'index'])->name('thong_bao.index');
+    Route::post('/thong-bao/{id}/da-doc', [ThongBaoController::class, 'markRead'])->name('thong_bao.mark_read');
+    Route::post('/thong-bao/doc-tat-ca', [ThongBaoController::class, 'markAllRead'])->name('thong_bao.mark_all_read');
 
-    // Quản lý phân quyền truy cập (UC-ROLE-01 - Dành cho Admin)
+    // Quản lý phân quyền truy cập (Dành cho Admin - NS_018)
     Route::prefix('admin')
         ->name('admin.')
-        ->middleware('permission.scope:NS_011')
+        ->middleware(['CheckPermission:NS_018', 'CheckScope:NS_018'])
         ->group(function () {
             Route::get('/roles', [RoleController::class, 'index'])
                 ->name('roles.index');

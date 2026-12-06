@@ -83,6 +83,16 @@
                 </div>
             @endif
 
+            @if(!empty($missingFields))
+                <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-start gap-2.5">
+                    <span class="material-symbols-outlined text-[20px]">info</span>
+                    <div>
+                        <strong>Thông tin phòng ban chưa được cập nhật đầy đủ (E3):</strong>
+                        Còn thiếu: {{ implode(', ', $missingFields) }}.
+                    </div>
+                </div>
+            @endif
+
             <!-- BREADCRUMB & QUICK ACTIONS -->
             <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-space-sm">
                 <nav class="flex items-center gap-1.5 text-body-sm text-outline flex-wrap">
@@ -109,37 +119,39 @@
                         <span>Quay lại danh sách</span>
                     </a>
 
-                    <!-- Nút Sửa thông tin phòng ban -->
-                    <button type="button" onclick="openEditDeptModal()"
-                        style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                        <span class="material-symbols-outlined" style="font-size: 18px;">edit_square</span>
-                        <span>Sửa thông tin</span>
-                    </button>
+                    @if($canManageDepartments)
+                        <!-- Nút Sửa thông tin phòng ban -->
+                        <button type="button" onclick="openEditDeptModal()"
+                            style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                            <span class="material-symbols-outlined" style="font-size: 18px;">edit_square</span>
+                            <span>Sửa thông tin</span>
+                        </button>
 
-                    <!-- Nút Tạm đóng / Mở lại phòng ban -->
-                    <form method="POST" action="{{ route('phong_ban.update', ['ma_phong_ban' => $maPhong]) }}"
-                        onsubmit="return confirm('{{ $isActive ? 'Xác nhận tạm đóng ' . $tenPhong . '?' : 'Xác nhận kích hoạt hoạt động lại cho ' . $tenPhong . '?' }}')"
-                        style="margin: 0;">
-                        @csrf
-                        @method('PUT')
-                        <input type="hidden" name="ten_phong_ban" value="{{ $tenPhong }}">
-                        <input type="hidden" name="mo_ta" value="{{ $phongBan->mo_ta ?? '' }}">
-                        <input type="hidden" name="trang_thai" value="{{ $isActive ? 0 : 1 }}">
+                        <!-- Nút Tạm đóng / Mở lại phòng ban -->
+                        <form method="POST" action="{{ route('phong_ban.update', ['ma_phong_ban' => $maPhong]) }}"
+                            onsubmit="return confirm('{{ $isActive ? 'Xác nhận tạm đóng ' . $tenPhong . '?' : 'Xác nhận kích hoạt hoạt động lại cho ' . $tenPhong . '?' }}')"
+                            style="margin: 0;">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="ten_phong_ban" value="{{ $tenPhong }}">
+                            <input type="hidden" name="mo_ta" value="{{ $phongBan->mo_ta ?? '' }}">
+                            <input type="hidden" name="trang_thai" value="{{ $isActive ? 0 : 1 }}">
 
-                        @if($isActive)
-                            <button type="submit"
-                                style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                                <span class="material-symbols-outlined" style="font-size: 18px;">pause_circle</span>
-                                <span>Tạm đóng phòng</span>
-                            </button>
-                        @else
-                            <button type="submit"
-                                style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                                <span class="material-symbols-outlined" style="font-size: 18px;">play_circle</span>
-                                <span>Mở lại hoạt động</span>
-                            </button>
-                        @endif
-                    </form>
+                            @if($isActive)
+                                <button type="submit"
+                                    style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                                    <span class="material-symbols-outlined" style="font-size: 18px;">pause_circle</span>
+                                    <span>Tạm đóng phòng</span>
+                                </button>
+                            @else
+                                <button type="submit"
+                                    style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                                    <span class="material-symbols-outlined" style="font-size: 18px;">play_circle</span>
+                                    <span>Mở lại hoạt động</span>
+                                </button>
+                            @endif
+                        </form>
+                    @endif
 
                     <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
                         style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 10px; background-color: #0f294a; color: #ffffff; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;">
@@ -190,9 +202,9 @@
                         <span class="font-label-sm text-[12px] text-secondary font-semibold mt-0.5 whitespace-nowrap">Nhân sự</span>
                     </div>
                     <div class="px-5 py-3.5 rounded-2xl bg-surface-container-low border border-surface-container flex flex-col items-center justify-center text-center min-w-[150px]">
-                        <span class="font-label-sm text-[11px] font-bold uppercase tracking-wider text-outline whitespace-nowrap">Trực thuộc</span>
-                        <span class="font-headline-sm text-headline-sm text-tertiary font-extrabold mt-1 whitespace-nowrap">Tập đoàn LiHKn</span>
-                        <span class="font-label-sm text-[12px] text-outline mt-0.5 whitespace-nowrap">Trụ sở chính</span>
+                        <span class="font-label-sm text-[11px] font-bold uppercase tracking-wider text-outline whitespace-nowrap">Ngày thành lập</span>
+                        <span class="font-headline-sm text-headline-sm text-tertiary font-extrabold mt-1 whitespace-nowrap">{{ optional($phongBan->ngay_thanh_lap)->format('d/m/Y') ?? 'Chưa cập nhật' }}</span>
+                        <span class="font-label-sm text-[12px] text-outline mt-0.5 whitespace-nowrap">{{ $phongBan->donVi->ten_don_vi ?? 'Tập đoàn VNPT' }}</span>
                     </div>
                 </div>
             </div>
@@ -210,10 +222,12 @@
                                 <span class="material-symbols-outlined text-primary text-[22px]">assignment</span>
                                 <h2 class="font-headline-md text-headline-md text-on-surface font-bold">Chức năng &amp; Nhiệm vụ cốt lõi</h2>
                             </div>
-                            <button type="button" onclick="openEditDeptModal()"
-                                class="text-xs font-bold text-primary hover:underline cursor-pointer">
-                                Chỉnh sửa nội dung
-                            </button>
+                            @if($canManageDepartments)
+                                <button type="button" onclick="openEditDeptModal()"
+                                    class="text-xs font-bold text-primary hover:underline cursor-pointer">
+                                    Chỉnh sửa nội dung
+                                </button>
+                            @endif
                         </div>
 
                         <div class="p-space-md rounded-xl bg-surface-container-low flex items-start gap-3">

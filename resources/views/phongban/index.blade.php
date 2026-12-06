@@ -85,19 +85,23 @@
 
                 <!-- Nút hành động: Sơ đồ cây + Thêm phòng ban -->
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0;">
-                    <button type="button" onclick="openModal('modalOrgTree')"
-                        style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 12px; background-color: #f1f5f9; color: #0f294a; font-size: 13.5px; font-weight: 700; border: 1px solid #cbd5e1; cursor: pointer; white-space: nowrap;"
-                        class="hover:bg-surface-container-high transition-all">
-                        <span class="material-symbols-outlined" style="font-size: 20px;">account_tree</span>
-                        <span>Sơ đồ cây tổ chức</span>
-                    </button>
+                    @if($canViewOrgChart)
+                        <a href="{{ route('phong_ban.org_chart') }}"
+                            style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 12px; background-color: #f1f5f9; color: #0f294a; font-size: 13.5px; font-weight: 700; border: 1px solid #cbd5e1; text-decoration: none; white-space: nowrap;"
+                            class="hover:bg-surface-container-high transition-all">
+                            <span class="material-symbols-outlined" style="font-size: 20px;">account_tree</span>
+                            <span>Cơ cấu tổ chức (NS-025)</span>
+                        </a>
+                    @endif
 
-                    <button type="button" onclick="openModal('modalCreateDept')"
-                        style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 18px; border-radius: 12px; background: linear-gradient(135deg, #0f294a 0%, #1d4ed8 100%); color: #ffffff; font-size: 13.5px; font-weight: 700; border: none; box-shadow: 0 4px 10px rgba(29, 78, 216, 0.22); cursor: pointer; white-space: nowrap;"
-                        class="hover:opacity-95 transition-all">
-                        <span class="material-symbols-outlined" style="font-size: 20px;">add_business</span>
-                        <span>Thêm phòng ban</span>
-                    </button>
+                    @if($canManageDepartments)
+                        <button type="button" onclick="openModal('modalCreateDept')"
+                            style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 18px; border-radius: 12px; background: linear-gradient(135deg, #0f294a 0%, #1d4ed8 100%); color: #ffffff; font-size: 13.5px; font-weight: 700; border: none; box-shadow: 0 4px 10px rgba(29, 78, 216, 0.22); cursor: pointer; white-space: nowrap;"
+                            class="hover:opacity-95 transition-all">
+                            <span class="material-symbols-outlined" style="font-size: 20px;">add_business</span>
+                            <span>Thêm phòng ban</span>
+                        </button>
+                    @endif
                 </div>
             </div>
 
@@ -186,24 +190,45 @@
             </div>
 
             <!-- THANH TÌM KIẾM NHANH PHÒNG BAN -->
-            <div class="bg-surface-container-lowest p-space-md rounded-2xl shadow-sm border border-surface-container-low flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-space-md">
+            <form method="GET" action="{{ route('phong_ban.index') }}" class="bg-surface-container-lowest p-space-md rounded-2xl shadow-sm border border-surface-container-low flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-space-md">
                 <div class="relative flex-1">
                     <span class="material-symbols-outlined absolute left-3.5 top-2.5 text-outline text-[20px]">search</span>
-                    <input type="text" id="searchDeptInput" oninput="filterDeptCards()"
+                    <input type="text" id="searchDeptInput" name="keyword" value="{{ request('keyword') }}"
                         placeholder="Tìm theo mã (PB_...) hoặc tên phòng ban..."
                         class="w-full pl-10 pr-4 py-2 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/30" />
                 </div>
 
-                <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                    <span class="font-label-md text-label-md text-outline">
-                        Hiển thị <strong id="visibleDeptCount">{{ $tongPhongBan }}</strong> / {{ $tongPhongBan }} phòng ban
-                    </span>
-                    <button type="button" onclick="document.getElementById('searchDeptInput').value=''; filterDeptCards();"
-                        class="font-label-sm text-label-sm text-secondary hover:underline cursor-pointer">
-                        Đặt lại bộ lọc
+                <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 flex-wrap">
+                    <select name="trang_thai" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                        <option value="ALL" @selected(request('trang_thai', 'ALL') === 'ALL')>Tất cả trạng thái</option>
+                        <option value="1" @selected(request('trang_thai') === '1')>Đang hoạt động</option>
+                        <option value="0" @selected(request('trang_thai') === '0')>Tạm đóng</option>
+                    </select>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-primary-container text-on-primary text-sm font-bold cursor-pointer">
+                        Tìm kiếm
                     </button>
+                    <span class="font-label-md text-label-md text-outline">
+                        Hiển thị <strong id="visibleDeptCount">{{ $tongPhongBan }}</strong> / {{ $totalDepartments }} phòng ban
+                    </span>
+                    @if($hasSearch)
+                        <a href="{{ route('phong_ban.index') }}" class="font-label-sm text-label-sm text-secondary hover:underline">
+                            Đặt lại
+                        </a>
+                    @endif
                 </div>
-            </div>
+            </form>
+
+            @if($totalDepartments === 0)
+                <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-600">
+                    <div class="font-bold text-base">Chưa có dữ liệu phòng ban (E1)</div>
+                    <p class="text-sm text-slate-400 mt-1">Hiện chưa có phòng ban nào được khai báo trong hệ thống.</p>
+                </div>
+            @elseif($phongBans->isEmpty() && $hasSearch)
+                <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-600">
+                    <div class="font-bold text-base">Không tìm thấy phòng ban phù hợp (E2)</div>
+                    <p class="text-sm text-slate-400 mt-1">Không có phòng ban nào khớp với từ khóa "{{ request('keyword') }}".</p>
+                </div>
+            @endif
 
             <!-- DANH SÁCH THẺ CÁC PHÒNG BAN (Lưới 2 cột + Nút Xóa phòng ban) -->
             <div id="deptCardsGrid"
@@ -284,17 +309,19 @@
                                         {{ $soNvPhong }} nhân sự
                                     </span>
 
-                                    <form method="POST" action="{{ route('phong_ban.destroy', ['ma_phong_ban' => $pb->ma_phong_ban]) }}"
-                                        onsubmit="return confirm('Xác nhận xóa {{ $pb->ten_phong_ban }} ({{ $pb->ma_phong_ban }}) khỏi hệ thống?')"
-                                        style="margin: 0;">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit"
-                                            style="width: 32px; height: 32px; border-radius: 8px; background-color: #fef2f2; color: #dc2626; border: 1px solid #fecaca; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"
-                                            title="Xóa phòng ban">
-                                            <span class="material-symbols-outlined" style="font-size: 17px;">delete</span>
-                                        </button>
-                                    </form>
+                                    @if($canManageDepartments)
+                                        <form method="POST" action="{{ route('phong_ban.destroy', ['ma_phong_ban' => $pb->ma_phong_ban]) }}"
+                                            onsubmit="return confirm('Xác nhận xóa {{ $pb->ten_phong_ban }} ({{ $pb->ma_phong_ban }}) khỏi hệ thống?')"
+                                            style="margin: 0;">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                style="width: 32px; height: 32px; border-radius: 8px; background-color: #fef2f2; color: #dc2626; border: 1px solid #fecaca; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"
+                                                title="Xóa phòng ban">
+                                                <span class="material-symbols-outlined" style="font-size: 17px;">delete</span>
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
                             </div>
 
@@ -347,19 +374,29 @@
                             </div>
 
                             <!-- Footer nút thao tác -->
+                            @php
+                                $scopes22 = \App\Http\Middleware\CheckScope::resolveScopesForFunction('NS_022');
+                                $canViewThisDept = in_array('PV_CongTy', $scopes22, true)
+                                    || in_array('PV_HeThong', $scopes22, true)
+                                    || (in_array('PV_PhongBan', $scopes22, true) && $userDepartmentCode === $pb->ma_phong_ban);
+                            @endphp
                             <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid #f1f5f9;">
-                                <a href="{{ route('phong_ban.index_show', ['ma_phong_ban' => $pb->ma_phong_ban]) }}"
-                                    style="display: inline-flex; align-items: center; gap: 5px; padding: 8px 14px; border-radius: 10px; background-color: #f1f5f9; color: #0f294a; font-size: 12.5px; font-weight: 700; text-decoration: none;"
-                                    class="hover:bg-surface-container-high transition-all">
-                                    <span class="material-symbols-outlined" style="font-size: 16px;">info</span>
-                                    <span>Chi tiết phòng</span>
-                                </a>
-                                <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $pb->ma_phong_ban]) }}"
-                                    style="display: inline-flex; align-items: center; gap: 5px; padding: 8px 14px; border-radius: 10px; background-color: #0f294a; color: #ffffff; font-size: 12.5px; font-weight: 700; text-decoration: none;"
-                                    class="hover:bg-primary-container transition-all">
-                                    <span class="material-symbols-outlined" style="font-size: 16px;">groups</span>
-                                    <span>Nhân viên ({{ $soNvPhong }})</span>
-                                </a>
+                                @if($canViewThisDept)
+                                    <a href="{{ route('phong_ban.index_show', ['ma_phong_ban' => $pb->ma_phong_ban]) }}"
+                                        style="display: inline-flex; align-items: center; gap: 5px; padding: 8px 14px; border-radius: 10px; background-color: #f1f5f9; color: #0f294a; font-size: 12.5px; font-weight: 700; text-decoration: none;"
+                                        class="hover:bg-surface-container-high transition-all">
+                                        <span class="material-symbols-outlined" style="font-size: 16px;">info</span>
+                                        <span>Chi tiết phòng</span>
+                                    </a>
+                                    <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $pb->ma_phong_ban]) }}"
+                                        style="display: inline-flex; align-items: center; gap: 5px; padding: 8px 14px; border-radius: 10px; background-color: #0f294a; color: #ffffff; font-size: 12.5px; font-weight: 700; text-decoration: none;"
+                                        class="hover:bg-primary-container transition-all">
+                                        <span class="material-symbols-outlined" style="font-size: 16px;">groups</span>
+                                        <span>Nhân viên ({{ $soNvPhong }})</span>
+                                    </a>
+                                @else
+                                    <span style="font-size: 12px; color: #94a3b8; font-style: italic;">Ngoài phạm vi quản lý</span>
+                                @endif
                             </div>
                         </div>
                     </div>

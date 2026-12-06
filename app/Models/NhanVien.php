@@ -37,7 +37,6 @@ class NhanVien extends Model
         'ngay_vao_lam_viec',
         'ngay_canh_bao',
         'trang_thai_nhan_vien',
-        'trang_thai',
         'face_vector',
 
         // 2. Thông tin cá nhân và gia đình
@@ -280,5 +279,71 @@ class NhanVien extends Model
             'ma_chuc_vu',
             'ma_chuc_vu'
         );
+    }
+
+    public function donVi(): BelongsTo
+    {
+        return $this->belongsTo(DonVi::class, 'ma_don_vi', 'ma_don_vi');
+    }
+
+    public function boPhan(): BelongsTo
+    {
+        return $this->belongsTo(BoPhan::class, 'ma_bo_phan', 'ma_bo_phan');
+    }
+
+    public function yeuCauCapNhats(): HasMany
+    {
+        return $this->hasMany(YeuCauCapNhatNhanVien::class, 'ma_nhan_vien', 'ma_nhan_vien');
+    }
+
+    public function lichSuThayDois(): HasMany
+    {
+        return $this->hasMany(LichSuThayDoiNhanVien::class, 'ma_nhan_vien', 'ma_nhan_vien')
+            ->orderByDesc('thoi_gian');
+    }
+
+    /**
+     * Tuổi tự động tính từ ngay_sinh đến hiện tại (không lưu DB).
+     */
+    public function getTuoiAttribute(): ?int
+    {
+        if (!$this->ngay_sinh) {
+            return null;
+        }
+        return $this->ngay_sinh->age;
+    }
+
+    /**
+     * Thâm niên (số năm) tính từ ngay_vao_cong_ty đến hiện tại (hoặc ngày thôi việc).
+     */
+    public function getThamNienNamAttribute(): int
+    {
+        $start = $this->ngay_vao_cong_ty ?? $this->ngay_vao_lam_viec;
+        if (!$start) {
+            return 0;
+        }
+        $end = $this->ngay_thoi_viec ?? now();
+        return $start->gt($end) ? 0 : (int) $start->diff($end)->y;
+    }
+
+    /**
+     * Thâm niên (số tháng còn lại) tính từ ngay_vao_cong_ty.
+     */
+    public function getThamNienThangAttribute(): int
+    {
+        $start = $this->ngay_vao_cong_ty ?? $this->ngay_vao_lam_viec;
+        if (!$start) {
+            return 0;
+        }
+        $end = $this->ngay_thoi_viec ?? now();
+        return $start->gt($end) ? 0 : (int) $start->diff($end)->m;
+    }
+
+    /**
+     * Chuỗi hiển thị thâm niên.
+     */
+    public function getThamNienTextAttribute(): string
+    {
+        return "{$this->tham_nien_nam} năm {$this->tham_nien_thang} tháng";
     }
 }

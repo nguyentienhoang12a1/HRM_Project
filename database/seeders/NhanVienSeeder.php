@@ -14,7 +14,9 @@ class NhanVienSeeder extends Seeder
             [
                 'prefix' => 'hoang',
                 'email' => 'nguyentienhoang06102004@gmail.com',
+                'don_vi' => 'DV_VNPT_VH',
                 'phong_ban' => 'PB_TongHop',
+                'bo_phan' => 'BP_NhanSu',
                 'vi_tri' => [
                     'VT_NhanVienTongHop',
                     'VT_TruongPhongTongHop',
@@ -26,7 +28,9 @@ class NhanVienSeeder extends Seeder
             [
                 'prefix' => 'hieu',
                 'email' => 'hieudc205@gmail.com',
+                'don_vi' => 'DV_VNPT_VH',
                 'phong_ban' => 'PB_KinhDoanh',
+                'bo_phan' => 'BP_PhatTrienThiTruong',
                 'vi_tri' => [
                     'VT_ChuyenVienKinhDoanh',
                     'VT_TruongPhongKinhDoanh',
@@ -38,7 +42,9 @@ class NhanVienSeeder extends Seeder
             [
                 'prefix' => 'khang',
                 'email' => 'huukhang@gmail.com',
+                'don_vi' => 'DV_VNPT_IT',
                 'phong_ban' => 'PB_GiaiPhap1',
+                'bo_phan' => 'BP_PhatTrienPhanMem',
                 'vi_tri' => [
                     'VT_KySuLapTrinh',
                     'VT_TruongPhongGiaiPhap1',
@@ -124,7 +130,9 @@ class NhanVienSeeder extends Seeder
                     // Thông tin cơ bản
                     'ho_va_ten' => $hoVaTen,
                     'gioi_tinh' => $vaiTro['gioi_tinh'],
+                    'ma_don_vi' => $nhomData['don_vi'],
                     'ma_phong_ban' => $maPhongBan,
+                    'ma_bo_phan' => $nhomData['bo_phan'],
                     'ma_chuc_vu' => $vaiTro['chuc_vu'],
                     'chuc_danh_dam_nhiem' => $vaiTro['ten'],
                     'ma_vi_tri_cong_viec' => $maViTri,
@@ -140,6 +148,8 @@ class NhanVienSeeder extends Seeder
                     'noi_sinh' => 'Hà Nội',
                     'que_quan' => 'Hà Nội',
                     'tinh_trang_hon_nhan' => 'Độc thân',
+                    'ma_dan_toc' => 'Kinh',
+                    'ma_ton_giao' => 'Không',
 
                     'dan_toc' => false,
                     'ton_giao' => false,
@@ -226,6 +236,25 @@ class NhanVienSeeder extends Seeder
                 DB::table('NhanVien')->updateOrInsert(
                     ['ma_nhan_vien' => $maNhanVien],
                     $data
+                );
+
+                if ($vaiTro['chuc_vu'] === 'CV_TruongPhong') {
+                    DB::table('PhongBan')
+                        ->where('ma_phong_ban', $maPhongBan)
+                        ->update(['ma_truong_phong' => $maNhanVien]);
+                }
+
+                DB::table('HopDong')->updateOrInsert(
+                    ['ma_hop_dong' => 'HD_' . $maNhanVien],
+                    [
+                        'ma_hop_dong' => 'HD_' . $maNhanVien,
+                        'loai_hop_dong' => 'Hợp đồng không xác định thời hạn',
+                        'ngay_ky' => $ngayVaoLam,
+                        'ngay_bat_dau' => $ngayVaoLam,
+                        'ngay_ket_thuc' => null,
+                        'muc_luong' => 18000000,
+                        'ma_nhan_vien' => $maNhanVien,
+                    ]
                 );
 
                 $stt++;

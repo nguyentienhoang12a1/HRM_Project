@@ -48,7 +48,7 @@ class VaiTroSeeder extends Seeder
         ];
 
         foreach ($vaiTros as $vaiTro) {
-            DB::table('vaitro')->updateOrInsert(
+            DB::table('VaiTro')->updateOrInsert(
                 ['ma_vai_tro' => $vaiTro['ma_vai_tro']],
                 $vaiTro
             );

@@ -38,7 +38,7 @@ class PhamViQuyenSeeder extends Seeder
         ];
 
         foreach ($phamVis as $phamVi) {
-            DB::table('phamviquyen')->updateOrInsert(
+            DB::table('PhamViQuyen')->updateOrInsert(
                 ['ma_pham_vi' => $phamVi['ma_pham_vi']],
                 $phamVi
             );

@@ -104,8 +104,20 @@ class TaiKhoan extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->getRoleKey() === 'admin';
+        return $this->hasRole('VT_Admin');
     }
+
+    public function hasRole(string $maVaiTro): bool
+    {
+        $roles = $this->relationLoaded('vaiTros')
+            ? $this->vaiTros
+            : $this->vaiTros()->get();
+
+        $target = mb_strtoupper(trim($maVaiTro));
+
+        return $roles->contains(fn ($role) => mb_strtoupper(trim((string) $role->ma_vai_tro)) === $target);
+    }
+
     public function getRoleKey(): string
     {
         $roles = $this->relationLoaded('vaiTros')
@@ -116,29 +128,31 @@ class TaiKhoan extends Authenticatable
             return 'employee';
         }
 
-        $keys = $roles->map(function ($role) {
-            return strtolower((string) ($role->ma_vai_tro ?? $role->ten_vai_tro ?? ''));
-        });
+        $codes = $roles->map(fn ($role) => mb_strtoupper(trim((string) $role->ma_vai_tro)));
 
-        if ($keys->contains(fn($k) => str_contains($k, 'admin') || str_contains($k, 'quantri'))) {
+        if ($codes->contains('VT_ADMIN')) {
             return 'admin';
         }
-
-        if ($keys->contains(fn($k) => str_contains($k, 'hr') || str_contains($k, 'nhansu') || str_contains($k, 'manager') || str_contains($k, 'truong'))) {
+        if ($codes->contains('VT_GIAMDOC')) {
+            return 'director';
+        }
+        if ($codes->contains('VT_HR')) {
+            return 'hr';
+        }
+        if ($codes->contains('VT_TRUONGPHONG')) {
             return 'manager';
         }
 
-        return (string) ($keys->first() ?: 'employee');
+        return 'employee';
     }
 
     public function getDataScope(): string
     {
-        $roleKey = $this->getRoleKey();
-
-        return match ($roleKey) {
-            'admin', 'hr' => 'all',
+        return match ($this->getRoleKey()) {
+            'admin' => 'system',
+            'director', 'hr' => 'company',
             'manager' => 'department',
-            default => 'self',
+            default => 'personal',
         };
     }
 }

@@ -189,7 +189,7 @@ class ViTriCongViecSeeder extends Seeder
         ];
 
         foreach ($viTris as $viTri) {
-            DB::table('vitricongviec')->updateOrInsert(
+            DB::table('ViTriCongViec')->updateOrInsert(
                 ['ma_vi_tri_cong_viec' => $viTri['ma_vi_tri_cong_viec']],
                 $viTri
             );

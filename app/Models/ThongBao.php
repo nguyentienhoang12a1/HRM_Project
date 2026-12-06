@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'loai_thong_bao',
     'ten_thong_bao',
     'noi_dung',
+    'lien_ket',
     'ngay_tao'
 ])]
 class ThongBao extends Model

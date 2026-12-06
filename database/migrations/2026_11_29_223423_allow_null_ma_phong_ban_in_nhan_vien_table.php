@@ -2,12 +2,20 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
+        if (DB::getDriverName() === 'sqlite') {
+            Schema::table('NhanVien', function (Blueprint $table) {
+                $table->string('ma_phong_ban', 50)->nullable()->change();
+            });
+            return;
+        }
+
         Schema::table('NhanVien', function (Blueprint $table) {
             // 1. Gỡ ràng buộc khóa ngoại cũ
             $table->dropForeign('nhanvien_ma_phong_ban_foreign');

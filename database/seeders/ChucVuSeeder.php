@@ -35,7 +35,7 @@ class ChucVuSeeder extends Seeder
         ];
 
         foreach ($chucVus as $chucVu) {
-            DB::table('chucvu')->updateOrInsert(
+            DB::table('ChucVu')->updateOrInsert(
                 ['ma_chuc_vu' => $chucVu['ma_chuc_vu']],
                 $chucVu
             );

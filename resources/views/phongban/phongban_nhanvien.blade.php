@@ -69,19 +69,21 @@
                         <span>Chi tiết phòng</span>
                     </a>
 
-                    <button type="button" onclick="openBoNhiemModal()"
-                        style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #fffbeb; color: #b45309; font-size: 13px; font-weight: 700; border: 1px solid #fde68a; cursor: pointer; white-space: nowrap;"
-                        class="hover:bg-amber-100 transition-all">
-                        <span class="material-symbols-outlined" style="font-size: 18px;">workspace_premium</span>
-                        <span>Bổ nhiệm Trưởng phòng</span>
-                    </button>
+                    @if($canManageMembers)
+                        <button type="button" onclick="openBoNhiemModal()"
+                            style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #fffbeb; color: #b45309; font-size: 13px; font-weight: 700; border: 1px solid #fde68a; cursor: pointer; white-space: nowrap;"
+                            class="hover:bg-amber-100 transition-all">
+                            <span class="material-symbols-outlined" style="font-size: 18px;">workspace_premium</span>
+                            <span>Bổ nhiệm Trưởng phòng</span>
+                        </button>
 
-                    <button type="button" onclick="openThemNhanVienModal()"
-                        style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 10px; background-color: #0f294a; color: #ffffff; font-size: 13px; font-weight: 700; border: none; cursor: pointer; white-space: nowrap;"
-                        class="hover:bg-primary-container transition-all">
-                        <span class="material-symbols-outlined" style="font-size: 18px;">person_add</span>
-                        <span>Thêm nhân viên</span>
-                    </button>
+                        <button type="button" onclick="openThemNhanVienModal()"
+                            style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 10px; background-color: #0f294a; color: #ffffff; font-size: 13px; font-weight: 700; border: none; cursor: pointer; white-space: nowrap;"
+                            class="hover:bg-primary-container transition-all">
+                            <span class="material-symbols-outlined" style="font-size: 18px;">person_add</span>
+                            <span>Thêm nhân viên</span>
+                        </button>
+                    @endif
                 </div>
             </div>
 
@@ -185,10 +187,12 @@
                     </div>
                 </div>
 
-                <button type="button" onclick="openBoNhiemModal()"
-                    style="padding: 8px 14px; border-radius: 10px; background-color: #ffffff; color: #b45309; border: 1px solid #fcd34d; font-size: 12.5px; font-weight: 700; cursor: pointer;">
-                    {{ $truongPhongHienTai ? 'Thay đổi Trưởng phòng' : 'Bổ nhiệm ngay' }}
-                </button>
+                @if($canManageMembers)
+                    <button type="button" onclick="openBoNhiemModal()"
+                        style="padding: 8px 14px; border-radius: 10px; background-color: #ffffff; color: #b45309; border: 1px solid #fcd34d; font-size: 12.5px; font-weight: 700; cursor: pointer;">
+                        {{ $truongPhongHienTai ? 'Thay đổi Trưởng phòng' : 'Bổ nhiệm ngay' }}
+                    </button>
+                @endif
             </div>
 
             <!-- THANH TÌM KIẾM & LỌC TRẠNG THÁI -->
@@ -203,6 +207,16 @@
                 </div>
 
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <select name="ma_chuc_vu"
+                        style="padding: 8px 14px; border-radius: 11px; border: 1px solid #cbd5e1; background-color: #ffffff; font-size: 13px; font-weight: 600; color: #334155;">
+                        <option value="ALL" {{ request('ma_chuc_vu', 'ALL') === 'ALL' ? 'selected' : '' }}>Tất cả chức vụ</option>
+                        @foreach($chucVus as $cv)
+                            <option value="{{ $cv->ma_chuc_vu }}" {{ request('ma_chuc_vu') === $cv->ma_chuc_vu ? 'selected' : '' }}>
+                                {{ $cv->ten_chuc_vu }}
+                            </option>
+                        @endforeach
+                    </select>
+
                     <select name="trang_thai"
                         style="padding: 8px 14px; border-radius: 11px; border: 1px solid #cbd5e1; background-color: #ffffff; font-size: 13px; font-weight: 600; color: #334155;">
                         <option value="ALL" {{ request('trang_thai', 'ALL') === 'ALL' ? 'selected' : '' }}>Tất cả trạng thái</option>
@@ -328,38 +342,48 @@
                                     <!-- Cột 7: Thao tác -->
                                     <td style="padding: 14px 20px; text-align: right; white-space: nowrap;">
                                         <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px;">
-                                            @if(!$isTruongPhong && !$isGiamDoc)
-                                                <form method="POST" action="{{ route('phong_ban.bo_nhiem_truong_phong', ['ma_phong_ban' => $phongBan->ma_phong_ban]) }}"
-                                                    onsubmit="return confirm('Bổ nhiệm {{ $nv->ho_va_ten }} làm Trưởng phòng {{ $phongBan->ten_phong_ban }}?')"
+                                            <a href="{{ route('nhan_su.index_show', ['ma_nhan_vien' => $nv->ma_nhan_vien]) }}"
+                                                style="padding: 6px 10px; border-radius: 8px; background-color: #f1f5f9; color: #0f294a; font-size: 12px; font-weight: 700; text-decoration: none;">
+                                                Chi tiết
+                                            </a>
+                                            @if($canManageMembers)
+                                                @if(!$isTruongPhong && !$isGiamDoc)
+                                                    <form method="POST" action="{{ route('phong_ban.bo_nhiem_truong_phong', ['ma_phong_ban' => $phongBan->ma_phong_ban]) }}"
+                                                        onsubmit="return confirm('Bổ nhiệm {{ $nv->ho_va_ten }} làm Trưởng phòng {{ $phongBan->ten_phong_ban }}?')"
+                                                        style="margin: 0;">
+                                                        @csrf
+                                                        <input type="hidden" name="ma_nhan_vien" value="{{ $nv->ma_nhan_vien }}">
+                                                        <button type="submit"
+                                                            style="width: 34px; height: 34px; border-radius: 9px; background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"
+                                                            title="Bổ nhiệm làm Trưởng phòng">
+                                                            <span class="material-symbols-outlined" style="font-size: 18px;">workspace_premium</span>
+                                                        </button>
+                                                    </form>
+                                                @endif
+
+                                                <form method="POST" action="{{ route('phong_ban.xoa_nhan_vien', ['ma_phong_ban' => $phongBan->ma_phong_ban, 'ma_nhan_vien' => $nv->ma_nhan_vien]) }}"
+                                                    onsubmit="return confirm('Gỡ {{ $nv->ho_va_ten }} khỏi {{ $phongBan->ten_phong_ban }}?')"
                                                     style="margin: 0;">
                                                     @csrf
-                                                    <input type="hidden" name="ma_nhan_vien" value="{{ $nv->ma_nhan_vien }}">
+                                                    @method('DELETE')
                                                     <button type="submit"
-                                                        style="width: 34px; height: 34px; border-radius: 9px; background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"
-                                                        title="Bổ nhiệm làm Trưởng phòng">
-                                                        <span class="material-symbols-outlined" style="font-size: 18px;">workspace_premium</span>
+                                                        style="width: 34px; height: 34px; border-radius: 9px; background-color: #fef2f2; color: #dc2626; border: 1px solid #fecaca; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"
+                                                        title="Gỡ khỏi phòng ban">
+                                                        <span class="material-symbols-outlined" style="font-size: 18px;">person_remove</span>
                                                     </button>
                                                 </form>
                                             @endif
-
-                                            <form method="POST" action="{{ route('phong_ban.xoa_nhan_vien', ['ma_phong_ban' => $phongBan->ma_phong_ban, 'ma_nhan_vien' => $nv->ma_nhan_vien]) }}"
-                                                onsubmit="return confirm('Gỡ {{ $nv->ho_va_ten }} khỏi {{ $phongBan->ten_phong_ban }}?')"
-                                                style="margin: 0;">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit"
-                                                    style="width: 34px; height: 34px; border-radius: 9px; background-color: #fef2f2; color: #dc2626; border: 1px solid #fecaca; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"
-                                                    title="Gỡ khỏi phòng ban">
-                                                    <span class="material-symbols-outlined" style="font-size: 18px;">person_remove</span>
-                                                </button>
-                                            </form>
                                         </div>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
                                     <td colspan="7" style="padding: 36px 20px; text-align: center; color: #64748b; font-size: 14px;">
-                                        Chưa có nhân viên nào thuộc phòng ban này hoặc không tìm thấy kết quả phù hợp.
+                                        @if(($thongKe['tong'] ?? 0) === 0)
+                                            Phòng ban hiện chưa có nhân viên (E2).
+                                        @else
+                                            Không có nhân viên phù hợp với điều kiện tìm kiếm (E3).
+                                        @endif
                                     </td>
                                 </tr>
                             @endforelse

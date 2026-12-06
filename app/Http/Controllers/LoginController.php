@@ -63,11 +63,7 @@ class LoginController extends Controller
                 ->where('trang_thai', true)
                 ->first();
 
-            $maVaiTro = $taiKhoan->vaiTros
-                ->pluck('ma_vai_tro')
-                ->toArray();
             // Bước 11-13 (UC-AUTH-01 - Nhánh E2: Sai tài khoản hoặc mật khẩu)
-            // Hỗ trợ kiểm tra cả mật khẩu đã băm (Bcrypt) lẫn mật khẩu thuần nếu nhóm nhập tay trong SQL
             $isPasswordValid = false;
             if ($taiKhoan) {
                 $isPasswordValid = Hash::check($passwordInput, $taiKhoan->mat_khau)
@@ -82,10 +78,10 @@ class LoginController extends Controller
 
             // Bước 14-16 (UC-AUTH-01 - Nhánh E3: Kiểm tra trạng thái hoạt động của nhân viên)
             $trangThaiNV = mb_strtolower(trim(optional($taiKhoan->nhanVien)->trang_thai_nhan_vien ?? ''));
-            if (in_array($trangThaiNV, ['nghi viec', 'nghỉ việc', 'khoa', 'khóa', 'locked', 'disabled'], true)) {
+            if (in_array($trangThaiNV, ['nghi viec', 'nghỉ việc', 'ngừng hoạt động', 'ngung hoat dong', 'khoa', 'khóa', 'locked', 'disabled'], true)) {
                 return back()
                     ->withInput()
-                    ->withErrors(['login_error' => 'Tài khoản không được phép đăng nhập (Nhân viên đã nghỉ việc hoặc bị khóa).']);
+                    ->withErrors(['login_error' => 'Tài khoản không được phép đăng nhập (Nhân viên đã nghỉ việc hoặc ngừng hoạt động).']);
             }
 
             // Lưu tạm ID tài khoản vào Session để chờ xác thực OTP (Bước B1)

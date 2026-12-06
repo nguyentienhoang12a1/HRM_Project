@@ -9,7 +9,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Middleware xác thực phiên đăng nhập (401) và kiểm tra quyền thao tác + phạm vi dữ liệu (403).
- * Ánh xạ trực tiếp Phần B của biểu đồ UC-ROLE-01.
  */
 class CheckPermissionAndScope
 {
@@ -33,12 +32,10 @@ class CheckPermissionAndScope
 
     public function handle(Request $request, Closure $next, ?string $requiredPermission = null): Response
     {
-        // Cho phép luồng máy chấm công công khai chạy mà không yêu cầu đăng nhập
         if ($this->isPublicChamCongRequest($request)) {
             return $next($request);
         }
 
-        // Trả về lỗi 401 nếu chưa đăng nhập
         if (!Auth::check()) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Mã lỗi 401: Chưa đăng nhập hoặc phiên không hợp lệ.'], 401);
@@ -49,50 +46,36 @@ class CheckPermissionAndScope
 
         /** @var \App\Models\TaiKhoan $user */
         $user = Auth::user();
+        $user->loadMissing('nhanVien', 'vaiTros.chucNangs');
 
-        // Kiểm tra trạng thái từ bảng NhanVien thông qua relationship
-        $trangThaiNV = mb_strtolower(trim(optional($user->nhanVien)->trang_thai ?? ''));
-        if (in_array($trangThaiNV, ['nghi viec', 'nghỉ việc', 'khoa', 'khóa', 'locked', 'disabled'], true)) {
+        if (!$user->trang_thai) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login')
+                ->withErrors(['auth_error' => 'Tài khoản đã bị khóa hoặc ngừng hoạt động.']);
+        }
+
+        $trangThaiNV = mb_strtolower(trim((string) optional($user->nhanVien)->trang_thai_nhan_vien));
+        if (in_array($trangThaiNV, ['nghi viec', 'nghỉ việc', 'ngừng hoạt động', 'ngung hoat dong', 'khoa', 'khóa', 'locked', 'disabled'], true)) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             if ($request->expectsJson()) {
-                return response()->json(['message' => 'Tài khoản đã bị khóa hoặc nhân viên đã nghỉ việc.'], 401);
+                return response()->json(['message' => 'Tài khoản đã bị khóa hoặc nhân viên đã ngừng hoạt động.'], 401);
             }
 
             return redirect()->route('login')
-                ->withErrors(['auth_error' => 'Tài khoản không được phép đăng nhập (Nhân viên đã nghỉ việc hoặc bị khóa).']);
+                ->withErrors(['auth_error' => 'Tài khoản không được phép đăng nhập (Nhân viên đã nghỉ việc hoặc ngừng hoạt động).']);
         }
 
-        // Lấy danh sách vai trò và chức năng, chuẩn hóa về chữ in hoa để so sánh chính xác
-        $rawRoles = is_array(session('user_roles')) ? session('user_roles') : [];
-        $rawPermissions = is_array(session('user_permissions')) ? session('user_permissions') : [];
-
-        $userRoles = array_map(fn($r) => mb_strtoupper(trim((string) $r)), $rawRoles);
-        $userPermissions = array_map(fn($p) => mb_strtoupper(trim((string) $p)), $rawPermissions);
-
-        // Nếu là Admin -> toàn quyền truy cập với phạm vi PV_HeThong
-        if (in_array('VT_ADMIN', $userRoles, true) || in_array('ADMIN', $userRoles, true)) {
-            $request->attributes->set('user_scopes', ['PV_HeThong']);
-            return $next($request);
-        }
-
-        // Kiểm tra quyền truy cập chức năng cho các vai trò khác
         if ($requiredPermission !== null) {
-            $validRoles = [
-                'VT_ADMIN',
-                'VT_HR',
-                'VT_GIAMDOC',
-                'VT_NHANVIEN',
-                'VT_TRUONGPHONG',
-            ];
-
-            $hasValidRole = !empty(array_intersect($userRoles, $validRoles));
+            $userPermissions = CheckPermission::resolvePermissions($request);
             $targetPermission = mb_strtoupper(trim($requiredPermission));
-            $hasPermission = in_array($targetPermission, $userPermissions, true);
 
-            if (!$hasValidRole || !$hasPermission) {
+            if (!in_array($targetPermission, $userPermissions, true)) {
                 $message = 'Mã lỗi 403: Bạn không có quyền thực hiện thao tác hoặc truy cập chức năng này.';
 
                 if ($request->expectsJson()) {
@@ -105,6 +88,9 @@ class CheckPermissionAndScope
 
                 abort(403, $message);
             }
+
+            $scopes = CheckScope::resolveScopesForFunction($targetPermission);
+            $request->attributes->set('user_scopes', $scopes);
         }
 
         return $next($request);
