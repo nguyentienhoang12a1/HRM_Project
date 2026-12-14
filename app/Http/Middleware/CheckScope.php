@@ -15,6 +15,12 @@ class CheckScope
         Closure $next,
         string $maChucNang
     ): Response {
+        // Cấp phạm vi toàn công ty/hệ thống nếu tài khoản là Admin
+        if (CheckPermission::isAdminUser()) {
+            $request->attributes->set('user_scopes', ['PV_HeThong', 'PV_CongTy']);
+            return $next($request);
+        }
+
         $targetFunction = mb_strtoupper(trim($maChucNang));
         $scopes = self::resolveScopesForFunction($targetFunction);
 
@@ -36,14 +42,18 @@ class CheckScope
 
     public static function resolveScopesForFunction(string $targetFunction): array
     {
+        if (CheckPermission::isAdminUser()) {
+            return ['PV_HeThong', 'PV_CongTy'];
+        }
+
         $targetFunction = mb_strtoupper(trim($targetFunction));
         $sessionScopes = session('user_scope');
 
         if (is_array($sessionScopes) && !empty($sessionScopes)) {
             return collect($sessionScopes)
-                ->filter(fn ($item) => mb_strtoupper(trim((string) (((array) $item)['ma_chuc_nang'] ?? ''))) === $targetFunction)
-                ->map(fn ($item) => trim((string) (((array) $item)['ma_pham_vi'] ?? '')))
-                ->filter(fn ($val) => $val !== '')
+                ->filter(fn($item) => mb_strtoupper(trim((string) (((array) $item)['ma_chuc_nang'] ?? ''))) === $targetFunction)
+                ->map(fn($item) => trim((string) (((array) $item)['ma_pham_vi'] ?? '')))
+                ->filter(fn($val) => $val !== '')
                 ->unique()
                 ->values()
                 ->all();
@@ -58,11 +68,11 @@ class CheckScope
         $user->loadMissing('vaiTros.chucNangs');
 
         return $user->vaiTros
-            ->flatMap(fn ($vt) => $vt->chucNangs)
-            ->filter(fn ($cn) => (bool) ($cn->pivot->duoc_thuc_hien ?? false)
+            ->flatMap(fn($vt) => $vt->chucNangs)
+            ->filter(fn($cn) => (bool) ($cn->pivot->duoc_thuc_hien ?? false)
                 && mb_strtoupper(trim((string) $cn->ma_chuc_nang)) === $targetFunction)
-            ->map(fn ($cn) => trim((string) ($cn->pivot->ma_pham_vi ?? '')))
-            ->filter(fn ($val) => $val !== '')
+            ->map(fn($cn) => trim((string) ($cn->pivot->ma_pham_vi ?? '')))
+            ->filter(fn($val) => $val !== '')
             ->unique()
             ->values()
             ->all();

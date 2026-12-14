@@ -34,7 +34,7 @@ class TaiKhoanSeeder extends Seeder
             ],
         ];
 
-        $matKhau = [
+        $matKhau = [           
             'Admin@12345',
             'Giamdoc@12345',
             'Hr@12345',

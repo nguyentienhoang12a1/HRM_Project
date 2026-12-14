@@ -72,6 +72,12 @@ class CheckPermissionAndScope
         }
 
         if ($requiredPermission !== null) {
+            // Bỏ qua kiểm tra quyền nếu tài khoản là Admin
+            if (CheckPermission::isAdminUser()) {
+                $request->attributes->set('user_scopes', ['PV_HeThong', 'PV_CongTy']);
+                return $next($request);
+            }
+
             $userPermissions = CheckPermission::resolvePermissions($request);
             $targetPermission = mb_strtoupper(trim($requiredPermission));
 

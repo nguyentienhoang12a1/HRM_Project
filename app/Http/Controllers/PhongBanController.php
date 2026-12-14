@@ -3,111 +3,235 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\CheckPermission;
+use App\Http\Middleware\CheckScope;
 use App\Models\ChucVu;
-use App\Models\DonVi;
-use App\Models\LichSuThayDoiNhanVien;
 use App\Models\NhanVien;
 use App\Models\PhongBan;
-use App\Services\AuditService;
-use App\Services\NotificationService;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 
 class PhongBanController extends Controller
 {
-    public function __construct(
-        private readonly AuditService $auditService,
-        private readonly NotificationService $notificationService
-    ) {}
-
     /**
-     * NS-021: Danh sách phòng ban (tìm kiếm theo mã, tên; hỗ trợ dữ liệu cơ cấu tổ chức).
+     * Xác định quyền quản trị toàn hệ thống hay chỉ xem phòng ban của bản thân
      */
-    public function index(Request $request): View
+    private function resolveUserAccess(): array
     {
-        $permissions = CheckPermission::resolvePermissions($request);
-        $totalDepartments = PhongBan::count();
+        /** @var \App\Models\TaiKhoan|null $user */
+        $user = Auth::user();
+        $user?->loadMissing('nhanVien', 'vaiTros');
 
-        $query = PhongBan::with([
-            'donVi',
-            'boPhans',
+        $isAdmin = CheckPermission::isAdminUser();
+
+        $isHrRole = $user && $user->vaiTros->contains(function ($vt) {
+            $ma = mb_strtoupper(trim((string) ($vt->ma_vai_tro ?? '')));
+            $ten = mb_strtoupper(trim((string) ($vt->ten_vai_tro ?? '')));
+            return str_contains($ma, 'HR')
+                || str_contains($ten, 'HR')
+                || str_contains($ten, 'NHÂN SỰ');
+        });
+
+        // Kiểm tra xem tài khoản có phải chỉ mang vai trò Nhân viên thường hay không
+        $isOnlyNormalStaff = !$isAdmin && !$isHrRole && $user && $user->vaiTros->isNotEmpty() && $user->vaiTros->every(function ($vt) {
+            $ma = mb_strtoupper(trim((string) ($vt->ma_vai_tro ?? '')));
+            $ten = mb_strtoupper(trim((string) ($vt->ten_vai_tro ?? '')));
+            return str_contains($ma, 'NHAN_VIEN')
+                || str_contains($ma, 'NV')
+                || $ten === 'NHÂN VIÊN';
+        });
+
+        $userPermissions = CheckPermission::resolvePermissions(request());
+        $canManage = $isAdmin || $isHrRole || (!$isOnlyNormalStaff && in_array('NS_024', $userPermissions, true));
+        $canViewEmployeeDetail = $isAdmin || $isHrRole || (!$isOnlyNormalStaff && (in_array('NS_012', $userPermissions, true) || in_array('NS_024', $userPermissions, true)));
+
+        $scopes21 = CheckScope::resolveScopesForFunction('NS_021');
+        $scopes22 = CheckScope::resolveScopesForFunction('NS_022');
+
+        $isCompanyWide = $canManage
+            || in_array('PV_CongTy', $scopes21, true)
+            || in_array('PV_HeThong', $scopes21, true)
+            || in_array('PV_CongTy', $scopes22, true)
+            || in_array('PV_HeThong', $scopes22, true);
+
+        $userDepartmentCode = $user?->nhanVien?->ma_phong_ban;
+
+        return [
+            'isAdmin' => $isAdmin,
+            'isCompanyWide' => $isCompanyWide,
+            'userDepartmentCode' => $userDepartmentCode,
+            'canManageDepartments' => $canManage,
+            'canManageMembers' => $canManage,
+            'canViewEmployeeDetail' => $canViewEmployeeDetail,
+            'canViewOrgChart' => $isCompanyWide || in_array('NS_025', $userPermissions, true),
+        ];
+    }
+
+    // NS-021: Danh sách phòng ban
+    public function index(Request $request)
+    {
+        $access = $this->resolveUserAccess();
+        $baseQuery = PhongBan::with([
             'phongBanNhanVien.chucVu',
             'phongBanNhanVien.viTriCongViec',
             'truongPhong.chucVu',
             'viTriCongViecs',
         ]);
 
-        $hasSearch = false;
+        // Nhân viên thường chỉ thấy đúng phòng ban của mình
+        if (!$access['isCompanyWide']) {
+            if (!$access['userDepartmentCode']) {
+                abort(403, 'Tài khoản của bạn hiện chưa được phân công vào phòng ban nào.');
+            }
+            $baseQuery->where('ma_phong_ban', $access['userDepartmentCode']);
+        }
+
+        $totalDepartments = (clone $baseQuery)->count();
+
+        $hasSearch = $request->filled('keyword') || ($request->filled('trang_thai') && $request->trang_thai !== 'ALL');
+
         if ($request->filled('keyword')) {
-            $hasSearch = true;
-            $kw = trim((string) $request->input('keyword'));
-            $query->where(function ($q) use ($kw) {
-                $q->where('ma_phong_ban', 'like', "%{$kw}%")
-                    ->orWhere('ten_phong_ban', 'like', "%{$kw}%");
+            $kw = '%' . trim($request->keyword) . '%';
+            $baseQuery->where(function ($q) use ($kw) {
+                $q->where('ma_phong_ban', 'like', $kw)
+                    ->orWhere('ten_phong_ban', 'like', $kw);
             });
         }
 
-        if ($request->filled('trang_thai') && $request->input('trang_thai') !== 'ALL') {
-            $hasSearch = true;
-            $query->where('trang_thai', (int) $request->input('trang_thai'));
+        if ($request->filled('trang_thai') && $request->trang_thai !== 'ALL') {
+            $baseQuery->where('trang_thai', (int) $request->trang_thai);
         }
 
-        $phongBans = $query->orderBy('ten_phong_ban')->get();
-        $donVis = DonVi::with(['phongBans.truongPhong', 'phongBans.boPhans', 'phongBans.phongBanNhanVien'])->get();
+        $phongBans = $baseQuery->orderBy('ten_phong_ban')->get();
 
-        $tongNhanSuToanCongTy = NhanVien::count();
-        $nhanSuChuaPhanPhong = NhanVien::whereNull('ma_phong_ban')->count();
+        $tongNhanSuToanCongTy = $access['isCompanyWide']
+            ? NhanVien::count()
+            : NhanVien::where('ma_phong_ban', $access['userDepartmentCode'])->count();
+
+        $nhanSuChuaPhanPhong = $access['isCompanyWide']
+            ? NhanVien::whereNull('ma_phong_ban')->count()
+            : 0;
 
         $banGiamDoc = NhanVien::with(['chucVu', 'phongBan'])
-            ->whereHas('chucVu', function ($q) {
-                $q->where('ten_chuc_vu', 'like', '%Giám đốc%');
-            })
+            ->whereHas('chucVu', fn($q) => $q->where('ten_chuc_vu', 'like', '%Giám đốc%'))
             ->orderByRaw("CASE WHEN ma_chuc_vu LIKE '%GD%' AND ma_chuc_vu NOT LIKE '%PGD%' THEN 0 ELSE 1 END")
             ->get();
 
-        $currentMaNV = Auth::user()?->ma_nhan_vien ?? session('ma_nhan_vien');
-        $userDepartmentCode = NhanVien::where('ma_nhan_vien', $currentMaNV)->value('ma_phong_ban');
-        $canManageDepartments = in_array('NS_024', $permissions, true);
-        $canViewOrgChart = in_array('NS_025', $permissions, true);
+        // Dữ liệu Cây Cơ cấu Tổ chức cho Modal NS-025
+        $donVis = class_exists(\App\Models\DonVi::class)
+            ? \App\Models\DonVi::with([
+                'phongBans' => fn($q) => $q->orderBy('ten_phong_ban'),
+                'phongBans.truongPhong',
+                'phongBans.phongBanNhanVien.chucVu',
+                'phongBans.boPhans',
+            ])->orderBy('ten_don_vi')->get()
+            : collect();
 
-        return view('phongban.index', compact(
-            'phongBans',
-            'donVis',
-            'totalDepartments',
-            'hasSearch',
-            'tongNhanSuToanCongTy',
-            'nhanSuChuaPhanPhong',
-            'banGiamDoc',
-            'userDepartmentCode',
-            'canManageDepartments',
-            'canViewOrgChart',
-            'permissions'
-        ));
+        $phongBanChuaGanDonVi = PhongBan::with([
+            'truongPhong',
+            'phongBanNhanVien.chucVu',
+            'boPhans',
+        ])->whereNull('ma_don_vi')->orderBy('ten_phong_ban')->get();
+
+        if ($phongBanChuaGanDonVi->isNotEmpty()) {
+            $donViMacDinh = new \stdClass();
+            $donViMacDinh->ma_don_vi = 'DV_CHUNG';
+            $donViMacDinh->ten_don_vi = 'Khối Phòng ban Trực thuộc';
+            $donViMacDinh->mo_ta = 'Các phòng ban chức năng trực thuộc Ban Giám đốc';
+            $donViMacDinh->phongBans = $phongBanChuaGanDonVi;
+            $donVis->push($donViMacDinh);
+        }
+
+        return view('phongban.index', [
+            'phongBans' => $phongBans,
+            'donVis' => $donVis,
+            'tongNhanSuToanCongTy' => $tongNhanSuToanCongTy,
+            'nhanSuChuaPhanPhong' => $nhanSuChuaPhanPhong,
+            'banGiamDoc' => $banGiamDoc,
+            'totalDepartments' => $totalDepartments,
+            'hasSearch' => $hasSearch,
+            'canViewOrgChart' => $access['canViewOrgChart'],
+            'canManageDepartments' => $access['canManageDepartments'],
+            'userDepartmentCode' => $access['userDepartmentCode'],
+        ]);
     }
 
-    /**
-     * NS-022: Chi tiết từng phòng ban (kiểm tra phạm vi PV_PhongBan cho Trưởng phòng).
-     */
-    public function show(Request $request, ?string $ma_phong_ban = null): View
+    // NS-025: Sơ đồ cơ cấu tổ chức toàn công ty (Interactive Org Chart)
+    public function orgChart()
     {
-        $scopes = $request->attributes->get('user_scopes', []);
-        $currentMaNV = Auth::user()?->ma_nhan_vien ?? session('ma_nhan_vien');
-        $userDept = NhanVien::where('ma_nhan_vien', $currentMaNV)->value('ma_phong_ban');
+        $access = $this->resolveUserAccess();
+        abort_unless($access['canViewOrgChart'], 403, 'Bạn không có quyền xem sơ đồ cơ cấu tổ chức.');
 
-        $targetCode = $ma_phong_ban;
-        if (!$targetCode) {
-            $targetCode = in_array('PV_PhongBan', $scopes, true) && !in_array('PV_CongTy', $scopes, true)
-                ? $userDept
-                : PhongBan::orderBy('ten_phong_ban')->value('ma_phong_ban');
+        $donVis = class_exists(\App\Models\DonVi::class)
+            ? \App\Models\DonVi::with([
+                'phongBans' => fn($q) => $q->orderBy('ten_phong_ban'),
+                'phongBans.truongPhong.chucVu',
+                'phongBans.phongBanNhanVien.chucVu',
+                'phongBans.phongBanNhanVien.viTriCongViec',
+                'phongBans.boPhans',
+            ])->orderBy('ten_don_vi')->get()
+            : collect();
+
+        $phongBanChuaGanDonVi = PhongBan::with([
+            'truongPhong.chucVu',
+            'phongBanNhanVien.chucVu',
+            'phongBanNhanVien.viTriCongViec',
+            'boPhans',
+        ])->whereNull('ma_don_vi')->orderBy('ten_phong_ban')->get();
+
+        if ($phongBanChuaGanDonVi->isNotEmpty()) {
+            $donViMacDinh = new \stdClass();
+            $donViMacDinh->ma_don_vi = 'DV_CHUNG';
+            $donViMacDinh->ten_don_vi = 'Khối Phòng ban Trực thuộc Công ty';
+            $donViMacDinh->mo_ta = 'Các phòng ban chức năng trực thuộc Ban Giám đốc';
+            $donViMacDinh->phongBans = $phongBanChuaGanDonVi;
+            $donVis->push($donViMacDinh);
+        }
+
+        $banGiamDoc = NhanVien::with(['chucVu', 'phongBan'])
+            ->whereHas('chucVu', fn($q) => $q->where('ten_chuc_vu', 'like', '%Giám đốc%'))
+            ->orderByRaw("CASE WHEN ma_chuc_vu LIKE '%GD%' AND ma_chuc_vu NOT LIKE '%PGD%' THEN 0 ELSE 1 END")
+            ->get();
+
+        $nhanSuChuaPhanPhong = NhanVien::with(['chucVu', 'viTriCongViec'])
+            ->whereNull('ma_phong_ban')
+            ->orderBy('ho_va_ten')
+            ->get();
+
+        $allPhongBans = PhongBan::with(['truongPhong', 'phongBanNhanVien.chucVu'])->get();
+        $phongKhuyetTruongPhong = $allPhongBans->filter(function ($pb) {
+            $hasTpByRole = $pb->phongBanNhanVien->contains(function ($nv) {
+                $cv = mb_strtolower($nv->chucVu->ten_chuc_vu ?? $nv->chuc_danh_dam_nhiem ?? '');
+                return str_contains($cv, 'trưởng phòng');
+            });
+            $hasTpByCol = $pb->truongPhong && $pb->truongPhong->ma_phong_ban === $pb->ma_phong_ban;
+            return !$hasTpByRole && !$hasTpByCol;
+        })->count();
+
+        return view('phongban.org_chart', [
+            'donVis' => $donVis,
+            'banGiamDoc' => $banGiamDoc,
+            'nhanSuChuaPhanPhong' => $nhanSuChuaPhanPhong,
+            'tongDonVi' => $donVis->count(),
+            'tongPhongBan' => $allPhongBans->count(),
+            'tongNhanSu' => NhanVien::count(),
+            'phongKhuyetTruongPhong' => $phongKhuyetTruongPhong,
+            'canManageDepartments' => $access['canManageDepartments'],
+            'canViewEmployeeDetail' => $access['canViewEmployeeDetail'],
+        ]);
+    }
+
+    // NS-022: Chi tiết từng phòng ban
+    public function show(string $ma_phong_ban = null)
+    {
+        $access = $this->resolveUserAccess();
+        $targetCode = $ma_phong_ban ?: $access['userDepartmentCode'];
+
+        if (!$access['isCompanyWide'] && $targetCode !== $access['userDepartmentCode']) {
+            abort(403, 'Bạn chỉ được phép xem thông tin phòng ban của chính mình.');
         }
 
         $phongBan = PhongBan::with([
-            'donVi',
-            'boPhans',
-            'phongBanChucVus.chucVu',
             'phongBanNhanVien.chucVu',
             'phongBanNhanVien.viTriCongViec',
             'truongPhong.chucVu',
@@ -116,84 +240,50 @@ class PhongBanController extends Controller
 
         abort_if(!$phongBan, 404, 'Không tìm thấy phòng ban.');
 
-        if (
-            in_array('PV_PhongBan', $scopes, true)
-            && !in_array('PV_CongTy', $scopes, true)
-            && !in_array('PV_HeThong', $scopes, true)
-        ) {
-            if (!$userDept || $phongBan->ma_phong_ban !== $userDept) {
-                abort(403, 'Trưởng phòng chỉ được xem chi tiết phòng ban thuộc phạm vi quản lý.');
-            }
-        }
-
         $maPhongBan = $phongBan->ma_phong_ban;
-        $permissions = CheckPermission::resolvePermissions($request);
-        $canManageDepartments = in_array('NS_024', $permissions, true);
 
-        $missingFields = [];
-        if (empty($phongBan->mo_ta)) {
-            $missingFields[] = 'Mô tả chức năng, nhiệm vụ';
-        }
-        if (empty($phongBan->ma_truong_phong)) {
-            $missingFields[] = 'Trưởng phòng phụ trách';
-        }
-        if (empty($phongBan->ngay_thanh_lap)) {
-            $missingFields[] = 'Ngày thành lập';
-        }
-
-        return view('phongban.index_show', compact(
-            'phongBan',
-            'maPhongBan',
-            'canManageDepartments',
-            'missingFields'
-        ));
+        return view('phongban.index_show', [
+            'phongBan' => $phongBan,
+            'maPhongBan' => $maPhongBan,
+            'canManageDepartments' => $access['canManageDepartments'],
+            'missingFields' => [],
+        ]);
     }
 
-    /**
-     * NS-023: Danh sách nhân viên thuộc từng phòng ban (kiểm tra phạm vi & lọc theo chức vụ, trạng thái).
-     */
-    public function nhanVien(Request $request, ?string $ma_phong_ban = null): View
+    // NS-023: Danh sách nhân viên phòng ban
+    public function nhanVien(Request $request, string $ma_phong_ban = null)
     {
-        $scopes = $request->attributes->get('user_scopes', []);
-        $permissions = CheckPermission::resolvePermissions($request);
-        $currentMaNV = Auth::user()?->ma_nhan_vien ?? session('ma_nhan_vien');
-        $userDept = NhanVien::where('ma_nhan_vien', $currentMaNV)->value('ma_phong_ban');
+        $access = $this->resolveUserAccess();
+        $targetCode = $ma_phong_ban ?: $access['userDepartmentCode'];
 
-        $isDepartmentScopedOnly = in_array('PV_PhongBan', $scopes, true)
-            && !in_array('PV_CongTy', $scopes, true)
-            && !in_array('PV_HeThong', $scopes, true);
-
-        $danhSachPhongBan = $isDepartmentScopedOnly
-            ? PhongBan::where('ma_phong_ban', $userDept)->orderBy('ten_phong_ban')->get()
-            : PhongBan::orderBy('ten_phong_ban')->get();
-
-        $targetCode = $ma_phong_ban ?: ($isDepartmentScopedOnly ? $userDept : optional($danhSachPhongBan->first())->ma_phong_ban);
-        $phongBan = PhongBan::with('truongPhong')->where('ma_phong_ban', $targetCode)->first();
-
-        abort_if(!$phongBan, 404, 'Không tìm thấy phòng ban.');
-
-        if ($isDepartmentScopedOnly && (!$userDept || $phongBan->ma_phong_ban !== $userDept)) {
-            abort(403, 'Trưởng phòng chỉ được xem nhân viên thuộc phòng ban mình quản lý.');
+        if (!$access['isCompanyWide'] && $targetCode !== $access['userDepartmentCode']) {
+            abort(403, 'Bạn chỉ được phép xem danh sách nhân viên thuộc phòng ban của mình.');
         }
 
-        $truongPhongHienTai = $phongBan->truongPhong;
-        if (!$truongPhongHienTai) {
-            $truongPhongHienTai = NhanVien::with('chucVu')
-                ->where('ma_phong_ban', $phongBan->ma_phong_ban)
-                ->whereHas('chucVu', fn ($q) => $q->where('ten_chuc_vu', 'like', '%Trưởng phòng%'))
-                ->first();
+        $danhSachPhongBan = $access['isCompanyWide']
+            ? PhongBan::orderBy('ten_phong_ban')->get()
+            : PhongBan::where('ma_phong_ban', $access['userDepartmentCode'])->get();
+
+        $phongBan = PhongBan::with('truongPhong')->where('ma_phong_ban', $targetCode)->first();
+        abort_if(!$phongBan, 404, 'Không tìm thấy phòng ban.');
+
+        $truongPhongHienTai = NhanVien::with('chucVu')
+            ->where('ma_phong_ban', $phongBan->ma_phong_ban)
+            ->whereHas('chucVu', fn($q) => $q->where('ten_chuc_vu', 'like', '%Trưởng phòng%'))
+            ->first();
+
+        if (!$truongPhongHienTai && $phongBan->truongPhong && $phongBan->truongPhong->ma_phong_ban === $phongBan->ma_phong_ban) {
+            $truongPhongHienTai = $phongBan->truongPhong;
         }
 
         $query = NhanVien::query()
             ->leftJoin('ChucVu', 'NhanVien.ma_chuc_vu', '=', 'ChucVu.ma_chuc_vu')
             ->select('NhanVien.*')
-            ->with(['chucVu', 'viTriCongViec', 'boPhan'])
+            ->with(['chucVu', 'viTriCongViec'])
             ->where('NhanVien.ma_phong_ban', $phongBan->ma_phong_ban);
 
-        $hasSearch = false;
         if ($request->filled('keyword')) {
-            $hasSearch = true;
-            $kw = '%' . trim((string) $request->keyword) . '%';
+            $kw = '%' . trim($request->keyword) . '%';
             $query->where(function ($q) use ($kw) {
                 $q->where('NhanVien.ma_nhan_vien', 'like', $kw)
                     ->orWhere('NhanVien.ho_va_ten', 'like', $kw)
@@ -203,18 +293,16 @@ class PhongBanController extends Controller
         }
 
         if ($request->filled('ma_chuc_vu') && $request->ma_chuc_vu !== 'ALL') {
-            $hasSearch = true;
             $query->where('NhanVien.ma_chuc_vu', $request->ma_chuc_vu);
         }
 
         if ($request->filled('trang_thai') && $request->trang_thai !== 'ALL') {
-            $hasSearch = true;
             $query->where('NhanVien.trang_thai_nhan_vien', $request->trang_thai);
         }
 
         $maTp = $truongPhongHienTai->ma_nhan_vien ?? '';
         $nhanViens = $query
-            ->orderByRaw('CASE WHEN NhanVien.ma_nhan_vien = ? THEN 0 ELSE 1 END', [$maTp])
+            ->orderByRaw("CASE WHEN NhanVien.ma_nhan_vien = ? THEN 0 ELSE 1 END", [$maTp])
             ->orderByRaw("CASE 
                 WHEN ChucVu.ten_chuc_vu LIKE '%Giám đốc%' OR NhanVien.chuc_danh_dam_nhiem LIKE '%Giám đốc%' THEN 1
                 WHEN ChucVu.ten_chuc_vu LIKE '%Trưởng phòng%' OR NhanVien.chuc_danh_dam_nhiem LIKE '%Trưởng phòng%' THEN 2
@@ -232,66 +320,36 @@ class PhongBanController extends Controller
             'nghiPhep' => $allInDept->where('trang_thai_nhan_vien', 'Nghỉ phép')->count(),
         ];
 
-        $canManageMembers = in_array('NS_024', $permissions, true);
-        $nhanVienKhaDung = $canManageMembers
+        $nhanVienKhaDung = $access['canManageMembers']
             ? NhanVien::with(['phongBan', 'chucVu'])
-                ->where(function ($q) use ($phongBan) {
-                    $q->whereNull('ma_phong_ban')
-                        ->orWhere('ma_phong_ban', '!=', $phongBan->ma_phong_ban);
-                })
-                ->orderBy('ho_va_ten')
-                ->get()
+            ->where(function ($q) use ($phongBan) {
+                $q->whereNull('ma_phong_ban')
+                    ->orWhere('ma_phong_ban', '!=', $phongBan->ma_phong_ban);
+            })
+            ->orderBy('ho_va_ten')
+            ->get()
             : collect();
 
         $chucVus = ChucVu::orderBy('ten_chuc_vu')->get();
 
-        return view('phongban.phongban_nhanvien', compact(
-            'phongBan',
-            'danhSachPhongBan',
-            'nhanViens',
-            'thongKe',
-            'nhanVienKhaDung',
-            'truongPhongHienTai',
-            'chucVus',
-            'hasSearch',
-            'canManageMembers'
-        ));
+        return view('phongban.phongban_nhanvien', [
+            'phongBan' => $phongBan,
+            'danhSachPhongBan' => $danhSachPhongBan,
+            'nhanViens' => $nhanViens,
+            'thongKe' => $thongKe,
+            'nhanVienKhaDung' => $nhanVienKhaDung,
+            'truongPhongHienTai' => $truongPhongHienTai,
+            'chucVus' => $chucVus,
+            'canManageMembers' => $access['canManageMembers'],
+            'canViewEmployeeDetail' => $access['canViewEmployeeDetail'],
+        ]);
     }
 
-    /**
-     * NS-025: Hiển thị cơ cấu tổ chức của công ty.
-     */
-    public function orgChart(): View
+    // Thêm hoặc điều chuyển nhân viên vào phòng ban (Chỉ Admin / HR NS_024)
+    public function themNhanVien(Request $request, string $ma_phong_ban)
     {
-        $donVis = DonVi::with([
-            'phongBans' => fn ($q) => $q->orderBy('ten_phong_ban'),
-            'phongBans.truongPhong.chucVu',
-            'phongBans.boPhans',
-            'phongBans.phongBanNhanVien.chucVu',
-        ])->get();
+        abort_unless($this->resolveUserAccess()['canManageMembers'], 403, 'Bạn không có quyền điều chuyển nhân sự.');
 
-        $banGiamDoc = NhanVien::with(['chucVu', 'phongBan'])
-            ->whereHas('chucVu', fn ($q) => $q->where('ten_chuc_vu', 'like', '%Giám đốc%'))
-            ->get();
-
-        $tongNhanSu = NhanVien::count();
-        $tongPhongBan = PhongBan::count();
-        $tongDonVi = DonVi::count();
-
-        return view('phongban.org_chart', compact(
-            'donVis',
-            'banGiamDoc',
-            'tongNhanSu',
-            'tongPhongBan',
-            'tongDonVi'
-        ));
-    }
-
-    /**
-     * Thêm hoặc điều chuyển nhân viên vào phòng ban (HR - NS_024).
-     */
-    public function themNhanVien(Request $request, string $ma_phong_ban): RedirectResponse
-    {
         $request->validate([
             'ma_nhan_vien' => 'required|exists:NhanVien,ma_nhan_vien',
         ], [
@@ -301,44 +359,24 @@ class PhongBanController extends Controller
         $phongBan = PhongBan::where('ma_phong_ban', $ma_phong_ban)->firstOrFail();
         $nhanVien = NhanVien::where('ma_nhan_vien', $request->ma_nhan_vien)->firstOrFail();
 
-        DB::transaction(function () use ($phongBan, $nhanVien, $ma_phong_ban) {
-            $oldPhongBan = $nhanVien->ma_phong_ban;
-            if ($oldPhongBan && $oldPhongBan !== $ma_phong_ban) {
-                PhongBan::where('ma_phong_ban', $oldPhongBan)
-                    ->where('ma_truong_phong', $nhanVien->ma_nhan_vien)
-                    ->update(['ma_truong_phong' => null]);
-            }
+        if ($nhanVien->ma_phong_ban && $nhanVien->ma_phong_ban !== $ma_phong_ban) {
+            PhongBan::where('ma_phong_ban', $nhanVien->ma_phong_ban)
+                ->where('ma_truong_phong', $nhanVien->ma_nhan_vien)
+                ->update(['ma_truong_phong' => null]);
+        }
 
-            $nhanVien->update([
-                'ma_don_vi' => $phongBan->ma_don_vi ?? $nhanVien->ma_don_vi,
-                'ma_phong_ban' => $phongBan->ma_phong_ban,
-                'ngay_cap_nhat' => now(),
-            ]);
-
-            LichSuThayDoiNhanVien::create([
-                'ma_nhan_vien' => $nhanVien->ma_nhan_vien,
-                'loai_thay_doi' => 'DIEU_CHUYEN_PHONG_BAN',
-                'du_lieu_truoc' => ['ma_phong_ban' => $oldPhongBan],
-                'du_lieu_sau' => ['ma_phong_ban' => $phongBan->ma_phong_ban],
-                'noi_dung_thay_doi' => "Điều chuyển [{$nhanVien->ho_va_ten}] vào {$phongBan->ten_phong_ban} ({$phongBan->ma_phong_ban}).",
-                'nguoi_thuc_hien_id' => Auth::id(),
-                'thoi_gian' => now(),
-            ]);
-
-            $this->auditService->log(
-                'DIEU_CHUYEN_PHONG_BAN',
-                "HR điều chuyển [{$nhanVien->ma_nhan_vien} - {$nhanVien->ho_va_ten}] vào {$phongBan->ten_phong_ban}."
-            );
-        });
+        $nhanVien->update([
+            'ma_phong_ban' => $phongBan->ma_phong_ban,
+        ]);
 
         return back()->with('success', "Đã thêm {$nhanVien->ho_va_ten} vào {$phongBan->ten_phong_ban}.");
     }
 
-    /**
-     * NS-024: Gán / bổ nhiệm Trưởng phòng cho phòng ban (Chỉ HR).
-     */
-    public function boNhiemTruongPhong(Request $request, string $ma_phong_ban): RedirectResponse
+    // Bổ nhiệm Trưởng phòng (Chỉ Admin / HR NS_024)
+    public function boNhiemTruongPhong(Request $request, string $ma_phong_ban)
     {
+        abort_unless($this->resolveUserAccess()['canManageMembers'], 403, 'Bạn không có quyền bổ nhiệm Trưởng phòng.');
+
         $request->validate([
             'ma_nhan_vien' => 'required|exists:NhanVien,ma_nhan_vien',
         ]);
@@ -350,58 +388,28 @@ class PhongBanController extends Controller
             $chucVuTruongPhong = ChucVu::where('ten_chuc_vu', 'like', '%Trưởng phòng%')->first();
             $chucVuNhanVien = ChucVu::where('ten_chuc_vu', 'like', '%Nhân viên%')->first();
 
-            $oldTruongPhong = $phongBan->ma_truong_phong;
-            if ($oldTruongPhong && $oldTruongPhong !== $nhanVien->ma_nhan_vien && $chucVuNhanVien) {
-                NhanVien::where('ma_nhan_vien', $oldTruongPhong)
+            if ($phongBan->ma_truong_phong && $phongBan->ma_truong_phong !== $nhanVien->ma_nhan_vien && $chucVuNhanVien) {
+                NhanVien::where('ma_nhan_vien', $phongBan->ma_truong_phong)
                     ->update(['ma_chuc_vu' => $chucVuNhanVien->ma_chuc_vu]);
             }
 
-            // Nếu nhân viên từng là trưởng phòng của phòng ban khác -> gỡ khỏi phòng cũ
-            PhongBan::where('ma_truong_phong', $nhanVien->ma_nhan_vien)
-                ->where('ma_phong_ban', '!=', $phongBan->ma_phong_ban)
-                ->update(['ma_truong_phong' => null]);
-
             $phongBan->update(['ma_truong_phong' => $nhanVien->ma_nhan_vien]);
 
-            $updateData = [
-                'ma_don_vi' => $phongBan->ma_don_vi ?? $nhanVien->ma_don_vi,
-                'ma_phong_ban' => $phongBan->ma_phong_ban,
-                'ngay_cap_nhat' => now(),
-            ];
+            $updateData = ['ma_phong_ban' => $phongBan->ma_phong_ban];
             if ($chucVuTruongPhong) {
                 $updateData['ma_chuc_vu'] = $chucVuTruongPhong->ma_chuc_vu;
             }
             $nhanVien->update($updateData);
-
-            LichSuThayDoiNhanVien::create([
-                'ma_nhan_vien' => $nhanVien->ma_nhan_vien,
-                'loai_thay_doi' => 'BO_NHIEM_TRUONG_PHONG',
-                'du_lieu_truoc' => ['ma_truong_phong' => $oldTruongPhong],
-                'du_lieu_sau' => ['ma_truong_phong' => $nhanVien->ma_nhan_vien, 'ma_phong_ban' => $phongBan->ma_phong_ban],
-                'noi_dung_thay_doi' => "Bổ nhiệm [{$nhanVien->ho_va_ten}] làm Trưởng phòng {$phongBan->ten_phong_ban}.",
-                'nguoi_thuc_hien_id' => Auth::id(),
-                'thoi_gian' => now(),
-            ]);
-
-            $this->auditService->log(
-                'BO_NHIEM_TRUONG_PHONG',
-                "HR bổ nhiệm [{$nhanVien->ma_nhan_vien} - {$nhanVien->ho_va_ten}] làm Trưởng phòng {$phongBan->ten_phong_ban}."
-            );
-
-            $this->notificationService->notifyEmployee(
-                $nhanVien->ma_nhan_vien,
-                'BO_NHIEM_CHUC_VU',
-                'Quyết định bổ nhiệm Trưởng phòng',
-                "Bạn đã được bổ nhiệm làm Trưởng phòng {$phongBan->ten_phong_ban}.",
-                route('phong_ban.index_show', ['ma_phong_ban' => $phongBan->ma_phong_ban])
-            );
         });
 
         return back()->with('success', "Đã bổ nhiệm {$nhanVien->ho_va_ten} làm Trưởng phòng {$phongBan->ten_phong_ban}.");
     }
 
-    public function xoaNhanVien(string $ma_phong_ban, string $ma_nhan_vien): RedirectResponse
+    // Xóa nhân viên khỏi phòng ban (Chỉ Admin / HR NS_024)
+    public function xoaNhanVien(string $ma_phong_ban, string $ma_nhan_vien)
     {
+        abort_unless($this->resolveUserAccess()['canManageMembers'], 403, 'Bạn không có quyền gỡ nhân viên khỏi phòng.');
+
         $phongBan = PhongBan::where('ma_phong_ban', $ma_phong_ban)->firstOrFail();
         $nhanVien = NhanVien::where('ma_nhan_vien', $ma_nhan_vien)
             ->where('ma_phong_ban', $ma_phong_ban)
@@ -411,23 +419,19 @@ class PhongBanController extends Controller
             $phongBan->update(['ma_truong_phong' => null]);
         }
 
-        $nhanVien->update(['ma_phong_ban' => null, 'ngay_cap_nhat' => now()]);
-
-        $this->auditService->log(
-            'GO_NHAN_VIEN_PHONG_BAN',
-            "HR gỡ [{$nhanVien->ma_nhan_vien} - {$nhanVien->ho_va_ten}] khỏi {$phongBan->ten_phong_ban}."
-        );
+        $nhanVien->update(['ma_phong_ban' => null]);
 
         return back()->with('success', "Đã gỡ {$nhanVien->ho_va_ten} khỏi {$phongBan->ten_phong_ban}.");
     }
 
-    public function store(Request $request): RedirectResponse
+    // Thêm mới phòng ban (Chỉ Admin / HR NS_024)
+    public function store(Request $request)
     {
+        abort_unless($this->resolveUserAccess()['canManageDepartments'], 403, 'Bạn không có quyền tạo phòng ban.');
+
         $validated = $request->validate([
             'ma_phong_ban' => 'required|string|max:50|unique:PhongBan,ma_phong_ban',
             'ten_phong_ban' => 'required|string|max:150',
-            'ma_don_vi' => 'nullable|string|exists:DonVi,ma_don_vi',
-            'ngay_thanh_lap' => 'nullable|date',
             'mo_ta' => 'nullable|string|max:500',
             'trang_thai' => 'required|in:1,0',
         ], [
@@ -439,30 +443,24 @@ class PhongBanController extends Controller
         PhongBan::create([
             'ma_phong_ban' => trim($validated['ma_phong_ban']),
             'ten_phong_ban' => trim($validated['ten_phong_ban']),
-            'ma_don_vi' => $validated['ma_don_vi'] ?? 'DV_VNPT_IT',
-            'ngay_thanh_lap' => $validated['ngay_thanh_lap'] ?? now()->toDateString(),
             'mo_ta' => $validated['mo_ta'] ?? null,
             'trang_thai' => (int) $validated['trang_thai'],
         ]);
-
-        $this->auditService->log(
-            'TAO_PHONG_BAN',
-            "HR tạo mới phòng ban [{$validated['ma_phong_ban']} - {$validated['ten_phong_ban']}]."
-        );
 
         return redirect()
             ->route('phong_ban.index')
             ->with('success', "Đã tạo mới {$validated['ten_phong_ban']} ({$validated['ma_phong_ban']}) thành công.");
     }
 
-    public function update(Request $request, string $ma_phong_ban): RedirectResponse
+    // Cập nhật thông tin phòng ban (Chỉ Admin / HR NS_024)
+    public function update(Request $request, string $ma_phong_ban)
     {
+        abort_unless($this->resolveUserAccess()['canManageDepartments'], 403, 'Bạn không có quyền chỉnh sửa phòng ban.');
+
         $phongBan = PhongBan::where('ma_phong_ban', $ma_phong_ban)->firstOrFail();
 
         $validated = $request->validate([
             'ten_phong_ban' => 'required|string|max:150',
-            'ma_don_vi' => 'nullable|string|exists:DonVi,ma_don_vi',
-            'ngay_thanh_lap' => 'nullable|date',
             'mo_ta' => 'nullable|string|max:500',
             'trang_thai' => 'required|in:1,0',
         ], [
@@ -471,18 +469,11 @@ class PhongBanController extends Controller
 
         $phongBan->update([
             'ten_phong_ban' => trim($validated['ten_phong_ban']),
-            'ma_don_vi' => $validated['ma_don_vi'] ?? $phongBan->ma_don_vi,
-            'ngay_thanh_lap' => $validated['ngay_thanh_lap'] ?? $phongBan->ngay_thanh_lap,
             'mo_ta' => $validated['mo_ta'] ?? null,
             'trang_thai' => (int) $validated['trang_thai'],
         ]);
 
-        $this->auditService->log(
-            'CAP_NHAT_PHONG_BAN',
-            "HR cập nhật phòng ban [{$phongBan->ma_phong_ban} - {$phongBan->ten_phong_ban}]."
-        );
-
-        $thongBao = (int) $validated['trang_thai'] === 0
+        $thongBao = (int)$validated['trang_thai'] === 0
             ? "Đã chuyển {$phongBan->ten_phong_ban} sang trạng thái Tạm đóng."
             : "Đã cập nhật thông tin {$phongBan->ten_phong_ban}.";
 
@@ -491,25 +482,23 @@ class PhongBanController extends Controller
             ->with('success', $thongBao);
     }
 
-    public function destroy(string $ma_phong_ban): RedirectResponse
+    // Xóa phòng ban (Chỉ Admin / HR NS_024)
+    public function destroy(string $ma_phong_ban)
     {
+        abort_unless($this->resolveUserAccess()['canManageDepartments'], 403, 'Bạn không có quyền xóa phòng ban.');
+
         $phongBan = PhongBan::withCount('phongBanNhanVien')
             ->where('ma_phong_ban', $ma_phong_ban)
             ->firstOrFail();
 
         if ($phongBan->phong_ban_nhan_vien_count > 0) {
             return back()->withErrors([
-                "Không thể xóa {$phongBan->ten_phong_ban} vì đang có {$phongBan->phong_ban_nhan_vien_count} nhân viên trực thuộc. Vui lòng điều chuyển hoặc gỡ nhân viên trước.",
+                "Không thể xóa {$phongBan->ten_phong_ban} vì đang có {$phongBan->phong_ban_nhan_vien_count} nhân viên trực thuộc. Vui lòng điều chuyển hoặc gỡ nhân viên trước."
             ]);
         }
 
         $tenPhong = $phongBan->ten_phong_ban;
         $phongBan->delete();
-
-        $this->auditService->log(
-            'XOA_PHONG_BAN',
-            "HR xóa phòng ban [{$ma_phong_ban} - {$tenPhong}]."
-        );
 
         return redirect()
             ->route('phong_ban.index')

@@ -24,13 +24,13 @@
         $dsNhanVien = $phongBan ? $phongBan->phongBanNhanVien : collect();
         $tongNhanSu = $dsNhanVien->count();
 
-        // Tìm Trưởng phòng
-        $truongPhong = $phongBan?->truongPhong;
-        if (!$truongPhong) {
-            $truongPhong = $dsNhanVien->first(function ($nv) {
-                $cv = mb_strtolower($nv->chucVu->ten_chuc_vu ?? $nv->chuc_danh_dam_nhiem ?? '');
-                return str_contains($cv, 'trưởng phòng');
-            });
+        // Ưu tiên lấy Trưởng phòng theo Chức vụ
+        $truongPhong = $dsNhanVien->first(function ($nv) {
+            $cv = mb_strtolower($nv->chucVu->ten_chuc_vu ?? $nv->chuc_danh_dam_nhiem ?? '');
+            return str_contains($cv, 'trưởng phòng');
+        });
+        if (!$truongPhong && $phongBan?->truongPhong && $phongBan->truongPhong->ma_phong_ban === $maPhong) {
+            $truongPhong = $phongBan->truongPhong;
         }
 
         // Tìm Phó phòng / Giám đốc phụ trách
@@ -83,16 +83,6 @@
                 </div>
             @endif
 
-            @if(!empty($missingFields))
-                <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-start gap-2.5">
-                    <span class="material-symbols-outlined text-[20px]">info</span>
-                    <div>
-                        <strong>Thông tin phòng ban chưa được cập nhật đầy đủ (E3):</strong>
-                        Còn thiếu: {{ implode(', ', $missingFields) }}.
-                    </div>
-                </div>
-            @endif
-
             <!-- BREADCRUMB & QUICK ACTIONS -->
             <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-space-sm">
                 <nav class="flex items-center gap-1.5 text-body-sm text-outline flex-wrap">
@@ -104,7 +94,7 @@
                     <span>/</span>
                     <a href="{{ route('phong_ban.index') }}"
                         class="hover:text-primary transition-colors whitespace-nowrap">
-                        Danh sách phòng ban 
+                        Danh sách phòng ban
                     </a>
                     <span>/</span>
                     <span class="text-on-surface font-semibold whitespace-nowrap">
@@ -120,14 +110,12 @@
                     </a>
 
                     @if($canManageDepartments)
-                        <!-- Nút Sửa thông tin phòng ban -->
                         <button type="button" onclick="openEditDeptModal()"
                             style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;">
                             <span class="material-symbols-outlined" style="font-size: 18px;">edit_square</span>
                             <span>Sửa thông tin</span>
                         </button>
 
-                        <!-- Nút Tạm đóng / Mở lại phòng ban -->
                         <form method="POST" action="{{ route('phong_ban.update', ['ma_phong_ban' => $maPhong]) }}"
                             onsubmit="return confirm('{{ $isActive ? 'Xác nhận tạm đóng ' . $tenPhong . '?' : 'Xác nhận kích hoạt hoạt động lại cho ' . $tenPhong . '?' }}')"
                             style="margin: 0;">
@@ -156,7 +144,7 @@
                     <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
                         style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 10px; background-color: #0f294a; color: #ffffff; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;">
                         <span class="material-symbols-outlined" style="font-size: 18px;">groups</span>
-                        <span>Danh sách nhân viên </span>
+                        <span>Danh sách nhân viên</span>
                     </a>
                 </div>
             </div>
@@ -180,7 +168,7 @@
                                 <span>{{ $tenTrangThai }}</span>
                             </span>
                             <span class="font-body-sm text-outline whitespace-nowrap">
-                                 • Hồ sơ đơn vị
+                                • Hồ sơ đơn vị
                             </span>
                         </div>
 
@@ -209,10 +197,10 @@
                 </div>
             </div>
 
-            <!-- 2 COLUMNS LAYOUT: LEFT DETAILS & RIGHT HIERARCHY -->
+            <!-- 2 COLUMNS LAYOUT -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
 
-                <!-- LEFT 7 COLS: THÔNG TIN HÀNH CHÍNH & BAN LÃNH ĐẠO -->
+                <!-- LEFT 7 COLS -->
                 <div class="lg:col-span-7 flex flex-col gap-space-lg">
 
                     <!-- CARD 1: THÔNG TIN HÀNH CHÍNH & MÔ TẢ NHIỆM VỤ -->
@@ -240,7 +228,6 @@
                             </div>
                         </div>
 
-                        <!-- Bảng thông tin định danh -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                             <div class="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-2">
                                 <span class="text-outline font-body-sm text-body-sm whitespace-nowrap">Mã phòng ban:</span>
@@ -270,10 +257,12 @@
                                 <span class="material-symbols-outlined text-secondary text-[22px]">badge</span>
                                 <h2 class="font-headline-md text-headline-md text-on-surface font-bold">Lãnh đạo phụ trách phòng</h2>
                             </div>
-                            <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
-                                class="font-label-sm text-label-sm text-secondary hover:underline font-semibold">
-                                Thay đổi / Bổ nhiệm →
-                            </a>
+                            @if($canManageDepartments)
+                                <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
+                                    class="font-label-sm text-label-sm text-secondary hover:underline font-semibold">
+                                    Thay đổi / Bổ nhiệm →
+                                </a>
+                            @endif
                         </div>
 
                         @if($truongPhong)
@@ -323,10 +312,12 @@
                         @else
                             <div class="p-space-md rounded-xl bg-surface-container-low text-outline font-body-sm flex items-center justify-between">
                                 <span>Phòng ban hiện chưa bổ nhiệm Trưởng phòng.</span>
-                                <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
-                                    class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-semibold text-xs">
-                                    Bổ nhiệm ngay
-                                </a>
+                                @if($canManageDepartments)
+                                    <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
+                                        class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-semibold text-xs">
+                                        Bổ nhiệm ngay
+                                    </a>
+                                @endif
                             </div>
                         @endif
 
@@ -363,7 +354,7 @@
 
                 </div>
 
-                <!-- RIGHT 5 COLS: VỊ TRÍ CÔNG VIỆC & PHÂN BỔ CHỨC VỤ THỰC TẾ -->
+                <!-- RIGHT 5 COLS -->
                 <div class="lg:col-span-5 flex flex-col gap-space-lg">
 
                     <!-- CARD 3: VỊ TRÍ CÔNG VIỆC TRỰC THUỘC -->
@@ -441,7 +432,7 @@
                             <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $maPhong]) }}"
                                 class="w-full py-2.5 px-space-md rounded-xl bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md font-semibold flex items-center justify-center gap-2 transition-colors shadow-xs">
                                 <span class="material-symbols-outlined text-[18px]">groups</span>
-                                <span>Quản lý danh sách nhân viên ({{ $tongNhanSu }})</span>
+                                <span>Xem danh sách nhân viên ({{ $tongNhanSu }})</span>
                             </a>
                         </div>
                     </div>
@@ -452,74 +443,76 @@
         </div>
     </div>
 
-    <!-- MODAL CHỈNH SỬA THÔNG TIN & TRẠNG THÁI PHÒNG BAN -->
-    <div id="modalEditDeptShow" class="fixed inset-0 hidden items-center justify-center"
-        style="position: fixed; inset: 0; z-index: 9999; background-color: rgba(15, 23, 42, 0.6); padding: 16px;">
-        <div class="bg-white rounded-2xl shadow-2xl w-full" style="max-width: 520px; overflow: hidden;">
-            <div style="padding: 18px 22px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <div style="width: 38px; height: 38px; border-radius: 10px; background-color: #dbeafe; color: #1d4ed8; display: flex; align-items: center; justify-content: center;">
-                        <span class="material-symbols-outlined" style="font-size: 20px;">edit_square</span>
+    <!-- MODAL CHỈNH SỬA THÔNG TIN & TRẠNG THÁI PHÒNG BAN (Chỉ render khi có quyền quản trị) -->
+    @if($canManageDepartments)
+        <div id="modalEditDeptShow" class="fixed inset-0 hidden items-center justify-center"
+            style="position: fixed; inset: 0; z-index: 9999; background-color: rgba(15, 23, 42, 0.6); padding: 16px;">
+            <div class="bg-white rounded-2xl shadow-2xl w-full" style="max-width: 520px; overflow: hidden;">
+                <div style="padding: 18px 22px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div style="width: 38px; height: 38px; border-radius: 10px; background-color: #dbeafe; color: #1d4ed8; display: flex; align-items: center; justify-content: center;">
+                            <span class="material-symbols-outlined" style="font-size: 20px;">edit_square</span>
+                        </div>
+                        <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #0f294a;">Chỉnh sửa thông tin Phòng ban</h3>
                     </div>
-                    <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #0f294a;">Chỉnh sửa thông tin Phòng ban</h3>
+                    <button type="button" onclick="closeEditDeptModal()" style="background: none; border: none; color: #64748b; cursor: pointer;">
+                        <span class="material-symbols-outlined" style="font-size: 22px;">close</span>
+                    </button>
                 </div>
-                <button type="button" onclick="closeEditDeptModal()" style="background: none; border: none; color: #64748b; cursor: pointer;">
-                    <span class="material-symbols-outlined" style="font-size: 22px;">close</span>
-                </button>
+
+                <form method="POST" action="{{ route('phong_ban.update', ['ma_phong_ban' => $maPhong]) }}"
+                    style="padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
+                    @csrf
+                    @method('PUT')
+
+                    <div>
+                        <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
+                            Mã phòng ban
+                        </label>
+                        <input type="text" value="{{ $maPhong }}" disabled
+                            style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #e2e8f0; background-color: #f8fafc; color: #64748b; font-size: 13.5px; font-family: monospace;" />
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
+                            Tên phòng ban <span style="color: #dc2626;">*</span>
+                        </label>
+                        <input type="text" name="ten_phong_ban" value="{{ $tenPhong }}" required
+                            style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13.5px;" />
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
+                            Trạng thái hoạt động
+                        </label>
+                        <select name="trang_thai" style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13.5px;">
+                            <option value="1" {{ $isActive ? 'selected' : '' }}>Đang hoạt động</option>
+                            <option value="0" {{ !$isActive ? 'selected' : '' }}>Tạm đóng phòng</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
+                            Mô tả chức năng, nhiệm vụ
+                        </label>
+                        <textarea name="mo_ta" rows="4"
+                            style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13.5px; resize: vertical;">{{ $phongBan->mo_ta ?? '' }}</textarea>
+                    </div>
+
+                    <div style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; border-top: 1px solid #f1f5f9;">
+                        <button type="button" onclick="closeEditDeptModal()"
+                            style="padding: 9px 16px; border-radius: 10px; background-color: #f1f5f9; color: #334155; font-size: 13px; font-weight: 700; border: none; cursor: pointer;">
+                            Hủy
+                        </button>
+                        <button type="submit"
+                            style="padding: 9px 18px; border-radius: 10px; background-color: #0f294a; color: #ffffff; font-size: 13px; font-weight: 700; border: none; cursor: pointer;">
+                            Lưu thay đổi
+                        </button>
+                    </div>
+                </form>
             </div>
-
-            <form method="POST" action="{{ route('phong_ban.update', ['ma_phong_ban' => $maPhong]) }}"
-                style="padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
-                @csrf
-                @method('PUT')
-
-                <div>
-                    <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
-                        Mã phòng ban
-                    </label>
-                    <input type="text" value="{{ $maPhong }}" disabled
-                        style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #e2e8f0; background-color: #f8fafc; color: #64748b; font-size: 13.5px; font-family: monospace;" />
-                </div>
-
-                <div>
-                    <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
-                        Tên phòng ban <span style="color: #dc2626;">*</span>
-                    </label>
-                    <input type="text" name="ten_phong_ban" value="{{ $tenPhong }}" required
-                        style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13.5px;" />
-                </div>
-
-                <div>
-                    <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
-                        Trạng thái hoạt động
-                    </label>
-                    <select name="trang_thai" style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13.5px;">
-                        <option value="1" {{ $isActive ? 'selected' : '' }}>Đang hoạt động</option>
-                        <option value="0" {{ !$isActive ? 'selected' : '' }}>Tạm đóng phòng</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 5px;">
-                        Mô tả chức năng, nhiệm vụ
-                    </label>
-                    <textarea name="mo_ta" rows="4"
-                        style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13.5px; resize: vertical;">{{ $phongBan->mo_ta ?? '' }}</textarea>
-                </div>
-
-                <div style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; border-top: 1px solid #f1f5f9;">
-                    <button type="button" onclick="closeEditDeptModal()"
-                        style="padding: 9px 16px; border-radius: 10px; background-color: #f1f5f9; color: #334155; font-size: 13px; font-weight: 700; border: none; cursor: pointer;">
-                        Hủy
-                    </button>
-                    <button type="submit"
-                        style="padding: 9px 18px; border-radius: 10px; background-color: #0f294a; color: #ffffff; font-size: 13px; font-weight: 700; border: none; cursor: pointer;">
-                        Lưu thay đổi
-                    </button>
-                </div>
-            </form>
         </div>
-    </div>
+    @endif
 
     <script>
         function openEditDeptModal() {
