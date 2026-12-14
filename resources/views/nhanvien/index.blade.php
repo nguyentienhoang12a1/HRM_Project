@@ -38,11 +38,19 @@
                     {{ $userDepartmentCode ? 'Phạm vi Phòng ban' : 'Toàn công ty' }}
                 </span>
             </div>
-            <p class="text-body-md text-outline mt-1">Tra cứu, theo dõi hồ sơ nhân sự chính thức theo phân quyền (NS-012, NS-016, NS-017).</p>
+            <p class="text-body-md text-outline mt-1">Tra cứu, theo dõi hồ sơ nhân sự chính thức theo phân quyền.</p>
         </div>
 
-        @if($canCreate)
+        @if($canCreate)          
             <div class="flex items-center gap-3 flex-wrap">
+                <a href="{{ route('chamcong.face.register.form') }}"
+                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-on-surface hover:bg-slate-50 text-sm font-semibold shadow-xs">
+                    <span class="material-symbols-outlined text-[19px] text-amber-600">hourglass_top</span>
+                    <span>Đăng ký Face-id</span>
+                    @if(($pendingCount ?? 0) > 0)
+                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">{{ $pendingCount }}</span>
+                    @endif
+                </a>
                 <a href="{{ route('nhan_su.pending') }}"
                     class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-on-surface hover:bg-slate-50 text-sm font-semibold shadow-xs">
                     <span class="material-symbols-outlined text-[19px] text-amber-600">hourglass_top</span>

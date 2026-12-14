@@ -1,322 +1,368 @@
 <!DOCTYPE html>
 <html lang="vi">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Máy Chấm Công FaceID</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
+    <!-- Nạp CSS riêng từ thư mục public/css nội bộ -->
+    <link rel="stylesheet" href="/css/cham_cong.css">
+    <!-- Nạp thư viện AI trực tiếp từ máy chủ LAN -->
+    <script defer src="/js/face-api.min.js"></script>
 </head>
+<body>
 
-<body class="bg-slate-900 min-h-screen text-white flex flex-col items-center justify-center p-4">
-
-    <div class="w-full max-w-2xl bg-slate-800 rounded-2xl p-6 shadow-2xl border border-slate-700 text-center space-y-6">
-        <div class="flex items-center justify-between gap-2">
-            <div class="text-left">
-                <h1 class="text-3xl font-black tracking-wide text-blue-400">CHẤM CÔNG FACEID</h1>
-                <p id="status-text" class="text-slate-400 mt-1 font-medium">Đang khởi tạo hệ thống AI...</p>
+    <header>
+        <div class="brand">
+            <div class="dot"></div>
+            <div>
+                <div class="title">MÁY CHẤM CÔNG FACEID</div>
+                <div id="clock-display" class="clock">--:--:-- • --/--/----</div>
             </div>
-            <a href="{{ route('chamcong.lichsu') }}"
-                class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-semibold rounded-lg transition shrink-0">
-                📋 Lịch sử chấm công
+        </div>
+
+        <!-- Chỉ hiện khi Admin/HR quét mặt xác thực và tự ẩn sau 5 giây -->
+        <div class="nav-actions">
+            <a id="btn-admin-register" href="/cham-cong/dang-ky-faceid" class="btn-nav btn-admin hidden">
+                + Đăng ký FaceID
+            </a>
+            <a id="btn-admin-history" href="/lich-su-cham-cong" class="btn-nav hidden">
+                📋 Lịch sử (<span id="admin-countdown">5</span>s)
             </a>
         </div>
+    </header>
 
-        <!-- Khung hiển thị Camera -->
-        <div
-            class="relative w-full aspect-[4/3] bg-black rounded-xl overflow-hidden border-4 border-slate-700 shadow-2xl flex items-center justify-center">
-            <video id="video" autoplay muted playsinline class="w-full h-full object-cover"></video>
+    <main>
+        <video id="video" autoplay muted playsinline></video>
 
-            <div id="loading-overlay"
-                class="absolute inset-0 bg-slate-900/80 flex flex-col items-center justify-center space-y-3">
-                <div class="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-                <p class="text-slate-300 font-medium">Đang nạp CSDL khuôn mặt...</p>
+        <div class="guide-wrap">
+            <div id="face-frame" class="face-frame">
+                <span class="corner tl"></span>
+                <span class="corner tr"></span>
+                <span class="corner bl"></span>
+                <span class="corner br"></span>
+                <div class="scan-bar"></div>
+            </div>
+        </div>
+
+        <div class="badge-wrap">
+            <div id="ai-badge" class="ai-badge">📷 Đang mở camera...</div>
+        </div>
+
+        <!-- Hiển thị thông báo lỗi nếu bị đá về từ trang quản trị do hết 5s -->
+        @if(session('error'))
+            <div id="session-alert" class="toast err">
+                <div class="toast-icon">!</div>
+                <div>
+                    <div class="toast-title">Hết hạn quyền quản trị</div>
+                    <div class="toast-sub">{{ session('error') }}</div>
+                </div>
+            </div>
+        @endif
+
+        <div id="result-toast" class="toast hidden">
+            <div id="toast-icon" class="toast-icon">✓</div>
+            <div>
+                <div id="toast-title" class="toast-title"></div>
+                <div id="toast-sub" class="toast-sub"></div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="footer-inner">
+            <div class="info-box">
+                <div>
+                    <div class="info-label">Nhân viên nhận diện</div>
+                    <div id="detected-name" class="info-name">Đưa khuôn mặt vào khung hình...</div>
+                </div>
+                <span id="detected-code" class="info-code">---</span>
             </div>
 
-            <div class="absolute w-64 h-64 border-2 border-dashed border-blue-400/50 rounded-full pointer-events-none">
+            <div class="btn-grid">
+                <button type="button" id="btn-checkin" onclick="submitAttendance('in')" disabled class="btn-action btn-in">
+                    📥 CHECK-IN (VÀO)
+                </button>
+                <button type="button" id="btn-checkout" onclick="submitAttendance('out')" disabled class="btn-action btn-out">
+                    📤 CHECK-OUT (RA)
+                </button>
             </div>
         </div>
-
-        <!-- Thông báo kết quả -->
-        <div id="result-box" class="hidden p-3 rounded-xl font-bold text-base transition-all duration-300"></div>
-
-        <!-- Nút chuyển sang trang Đăng ký FaceID chỉ hiện khi nhận diện đúng Admin -->
-        <div id="admin-register-box" class="hidden">
-            <a id="btn-admin-register" href="#"
-                class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-base rounded-xl transition shadow-lg shadow-indigo-900/40 flex items-center justify-center gap-2">
-                <span>🔐</span> NHẬN DIỆN ADMIN — CHUYỂN SANG ĐĂNG KÝ FACEID
-            </a>
-        </div>
-
-        <!-- 2 NÚT CHECK-IN VÀ CHECK-OUT -->
-        <div class="grid grid-cols-2 gap-4">
-            <button id="btn-checkin" disabled onclick="handleAction('in')"
-                class="py-4 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-lg rounded-xl transition shadow-lg shadow-emerald-900/40 flex items-center justify-center gap-2">
-                <span>📥</span> CHECK-IN (VÀO)
-            </button>
-            <button id="btn-checkout" disabled onclick="handleAction('out')"
-                class="py-4 bg-amber-600 hover:bg-amber-500 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-lg rounded-xl transition shadow-lg shadow-amber-900/40 flex items-center justify-center gap-2">
-                <span>📤</span> CHECK-OUT (RA)
-            </button>
-        </div>
-    </div>
+    </footer>
 
     <script>
         const video = document.getElementById('video');
-        const statusText = document.getElementById('status-text');
-        const loadingOverlay = document.getElementById('loading-overlay');
-        const resultBox = document.getElementById('result-box');
+        const aiBadge = document.getElementById('ai-badge');
+        const faceFrame = document.getElementById('face-frame');
+        const detectedNameEl = document.getElementById('detected-name');
+        const detectedCodeEl = document.getElementById('detected-code');
         const btnCheckin = document.getElementById('btn-checkin');
         const btnCheckout = document.getElementById('btn-checkout');
-        const adminRegisterBox = document.getElementById('admin-register-box');
         const btnAdminRegister = document.getElementById('btn-admin-register');
+        const btnAdminHistory = document.getElementById('btn-admin-history');
+        const adminCountdownEl = document.getElementById('admin-countdown');
 
         let faceMatcher = null;
-        let detectedEmployee = null;
-        let lastCheckedEmployeeCode = null;
-        let isCheckingAdmin = false;
-        let isProcessing = false;
-        let scanTimer = null;
+        let currentEmployee = null;
+        let isProcessingScan = false;
+        let isSubmitting = false;
+        let lastVerifiedAdminCode = null;
+        let missedFrames = 0;
+        let adminButtonTimer = null;
+        let adminCountdownInterval = null;
 
-        async function loadModelsWithFallback() {
-            const urls = [
-                'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model',
-                'https://unpkg.com/@vladmandic/face-api@1.7.12/model',
-            ];
-
-            let lastError = null;
-            for (const modelUrl of urls) {
-                try {
-                    await Promise.all([
-                        faceapi.nets.ssdMobilenetv1.loadFromUri(modelUrl),
-                        faceapi.nets.faceLandmark68Net.loadFromUri(modelUrl),
-                        faceapi.nets.faceRecognitionNet.loadFromUri(modelUrl),
-                    ]);
-                    return;
-                } catch (err) {
-                    lastError = err;
-                }
-            }
-            throw lastError || new Error('Không thể tải model FaceAPI');
+        // Tự động ẩn thông báo lỗi session('error') sau 4 giây
+        const sessionAlert = document.getElementById('session-alert');
+        if (sessionAlert) {
+            setTimeout(() => sessionAlert.classList.add('hidden'), 4000);
         }
 
-        async function initSystem() {
+        // Cập nhật đồng hồ thời gian thực trên header mỗi giây
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('clock-display').textContent =
+                now.toLocaleTimeString('vi-VN') + ' • ' + now.toLocaleDateString('vi-VN');
+        }, 1000);
+
+        // Khởi tạo hệ thống: mở camera, nạp mô hình AI từ /models và kích hoạt vòng lặp quét mặt
+        async function initApp() {
             try {
-                if (typeof faceapi === 'undefined') {
-                    statusText.innerText = "❌ Lỗi: Chưa nạp được thư viện face-api.js!";
-                    loadingOverlay.classList.add('hidden');
-                    return;
-                }
+                await startCamera();
+                aiBadge.textContent = '⏳ Đang nạp AI nhận diện...';
 
-                await loadModelsWithFallback();
+                const MODEL_URL = '/models';
+                await Promise.all([
+                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+                    loadFaceDatabase()
+                ]);
 
-                const res = await fetch("{{ route('chamcong.facedata') }}", {
-                    headers: {
-                        'Accept': 'application/json'
-                    }
-                });
-                if (!res.ok) {
-                    throw new Error(`HTTP ${res.status} khi tải face-data`);
-                }
+                aiBadge.textContent = '✅ Sẵn sàng quét khuôn mặt';
+                aiBadge.className = 'ai-badge ok';
 
-                const employees = await res.json();
-                const labeledDescriptors = [];
-
-                for (const emp of employees) {
-                    const rawVector = typeof emp.face_vector === 'string' ?
-                        JSON.parse(emp.face_vector) :
-                        emp.face_vector;
-
-                    if (Array.isArray(rawVector) && rawVector.length > 0) {
-                        labeledDescriptors.push(
-                            new faceapi.LabeledFaceDescriptors(
-                                `${emp.ma_nhan_vien}|${emp.ho_ten}`,
-                                [new Float32Array(rawVector)]
-                            )
-                        );
-                    }
-                }
-
-                if (labeledDescriptors.length === 0) {
-                    statusText.innerText = "⚠️ Chưa có dữ liệu nhân viên nào đăng ký FaceID hợp lệ!";
-                    loadingOverlay.classList.add('hidden');
-                    return;
-                }
-
-                faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.5);
-                startCamera();
+                setInterval(scanFaceLoop, 450);
             } catch (err) {
-                console.error("Lỗi khởi tạo FaceID:", err);
-                statusText.innerText = `❌ Lỗi khởi tạo AI: ${err.message || 'Không thể tải dữ liệu/model'}`;
-                loadingOverlay.classList.add('hidden');
+                console.error(err);
+                aiBadge.textContent = '❌ Lỗi: ' + (err.message || 'Kiểm tra quyền Camera / HTTPS');
+                aiBadge.className = 'ai-badge err';
             }
         }
 
-        function startCamera() {
-            navigator.mediaDevices.getUserMedia({
-                    video: {
-                        width: 640,
-                        height: 480
-                    }
-                })
-                .then(stream => {
-                    video.srcObject = stream;
-                    loadingOverlay.classList.add('hidden');
-                    statusText.innerText = "👀 Hãy đứng trước màn hình để hệ thống nhận diện...";
-                })
-                .catch(err => {
-                    console.error("Lỗi mở camera:", err);
-                    loadingOverlay.classList.add('hidden');
-                    statusText.innerText = "❌ Không thể mở Camera trên trình duyệt!";
-                });
+        // Lấy danh sách vector khuôn mặt (128 chiều) của nhân viên từ API và tạo bộ so khớp FaceMatcher
+        async function loadFaceDatabase() {
+            const res = await fetch('/cham-cong/face-database');
+            if (!res.ok) throw new Error('Không tải được DB khuôn mặt');
+            const data = await res.json();
+
+            const labeledDescriptors = [];
+            for (const emp of data) {
+                let vec = emp.face_vector;
+                if (typeof vec === 'string') {
+                    try { vec = JSON.parse(vec); } catch (e) { continue; }
+                }
+                if (Array.isArray(vec) && vec.length === 128) {
+                    labeledDescriptors.push(
+                        new faceapi.LabeledFaceDescriptors(
+                            emp.ma_nhan_vien + '|' + emp.ho_ten,
+                            [new Float32Array(vec)]
+                        )
+                    );
+                }
+            }
+
+            if (!labeledDescriptors.length) {
+                throw new Error('Chưa có nhân viên nào đăng ký FaceID');
+            }
+
+            faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.56);
         }
 
-        video.addEventListener('play', () => {
-            if (scanTimer) clearInterval(scanTimer);
+        // Xin quyền mở camera trước của thiết bị ở độ phân giải 480x360 để tối ưu tốc độ xử lý
+        async function startCamera() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('Trình duyệt chặn Camera do chưa dùng HTTPS');
+            }
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
+                audio: false
+            });
+            video.srcObject = stream;
+            return new Promise(resolve => {
+                video.onloadedmetadata = () => {
+                    video.play();
+                    resolve();
+                };
+            });
+        }
 
-            scanTimer = setInterval(async () => {
-                if (isProcessing || !faceMatcher || video.readyState < 2) return;
+        // Vòng lặp quét khuôn mặt định kỳ: nhận diện nhân viên, mở khóa nút chấm công và kiểm tra quyền Admin
+        async function scanFaceLoop() {
+            if (isProcessingScan || !faceMatcher || video.readyState < 2) return;
+            isProcessingScan = true;
 
-                try {
-                    const detection = await faceapi
-                        .detectSingleFace(video)
-                        .withFaceLandmarks()
-                        .withFaceDescriptor();
+            try {
+                const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 256, scoreThreshold: 0.35 });
+                const detection = await faceapi
+                    .detectSingleFace(video, options)
+                    .withFaceLandmarks(true)
+                    .withFaceDescriptor();
 
-                    if (detection) {
-                        const match = faceMatcher.findBestMatch(detection.descriptor);
+                if (detection) {
+                    missedFrames = 0;
+                    const bestMatch = faceMatcher.findBestMatch(detection.descriptor);
 
-                        if (match.label !== 'unknown') {
-                            const [maNhanVien, hoTen] = match.label.split('|');
-                            detectedEmployee = {
-                                ma_nhan_vien: maNhanVien,
-                                ho_ten: hoTen
-                            };
+                    if (bestMatch.label !== 'unknown') {
+                        const [maNv, hoTen] = bestMatch.label.split('|');
+                        currentEmployee = { ma_nhan_vien: maNv, ho_ten: hoTen };
 
-                            statusText.innerHTML =
-                                `🟢 Xin chào: <b class="text-blue-400 font-bold">${hoTen}</b> (${maNhanVien}) - Chọn nút bấm bên dưới:`;
-                            toggleButtons(true);
+                        detectedNameEl.textContent = hoTen;
+                        detectedNameEl.className = 'info-name matched';
+                        detectedCodeEl.textContent = maNv;
+                        faceFrame.classList.add('matched');
 
-                            if (lastCheckedEmployeeCode !== maNhanVien && !isCheckingAdmin) {
-                                checkAdminByFace(maNhanVien);
-                            }
-                        } else {
-                            resetState("⚠️ Khuôn mặt chưa được đăng ký trong CSDL!");
+                        aiBadge.textContent = `🎯 Đã nhận diện: ${hoTen}`;
+                        aiBadge.className = 'ai-badge ok';
+
+                        btnCheckin.disabled = false;
+                        btnCheckout.disabled = false;
+
+                        if (lastVerifiedAdminCode !== maNv) {
+                            lastVerifiedAdminCode = maNv;
+                            checkAdminRole(maNv);
                         }
                     } else {
-                        resetState("👀 Hãy đứng trước màn hình để hệ thống nhận diện...");
+                        aiBadge.textContent = '⚠️ Khuôn mặt chưa đăng ký';
+                        aiBadge.className = 'ai-badge warn';
+                        resetDetectedState('Khuôn mặt chưa đăng ký');
                     }
-                } catch (err) {
-                    console.error("Lỗi khi quét khuôn mặt:", err);
+                } else {
+                    missedFrames++;
+                    if (missedFrames >= 3) {
+                        lastVerifiedAdminCode = null;
+                        aiBadge.textContent = '📷 Đưa khuôn mặt vào giữa khung xanh';
+                        aiBadge.className = 'ai-badge';
+                        resetDetectedState('Đưa khuôn mặt vào khung hình...');
+                    }
                 }
-            }, 1000);
-        });
+            } catch (e) {
+            } finally {
+                isProcessingScan = false;
+            }
+        }
 
-        async function checkAdminByFace(maNhanVien) {
-            isCheckingAdmin = true;
-            lastCheckedEmployeeCode = maNhanVien;
+        // Đặt lại giao diện về trạng thái chờ mặc định và khóa 2 nút Check-in/Check-out
+        function resetDetectedState(message) {
+            currentEmployee = null;
+            detectedNameEl.textContent = message;
+            detectedNameEl.className = 'info-name';
+            detectedCodeEl.textContent = '---';
+            faceFrame.classList.remove('matched');
+            btnCheckin.disabled = true;
+            btnCheckout.disabled = true;
+        }
 
+        // Gọi API kiểm tra quyền Admin/HR; nếu hợp lệ thì hiển thị 2 nút quản trị kèm đếm ngược 5 giây
+        async function checkAdminRole(maNv) {
             try {
-                const res = await fetch("{{ route('chamcong.verify.admin.face') }}", {
+                const res = await fetch('/cham-cong/verify-admin', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                    },
+                    body: JSON.stringify({ ma_nhan_vien: maNv })
+                });
+                const data = await res.json();
+
+                clearTimeout(adminButtonTimer);
+                clearInterval(adminCountdownInterval);
+
+                if (data.is_admin) {
+                    let secondsLeft = 5;
+                    adminCountdownEl.textContent = secondsLeft;
+                    btnAdminRegister.classList.remove('hidden');
+                    btnAdminHistory.classList.remove('hidden');
+
+                    adminCountdownInterval = setInterval(() => {
+                        secondsLeft--;
+                        if (secondsLeft > 0) {
+                            adminCountdownEl.textContent = secondsLeft;
+                        } else {
+                            clearInterval(adminCountdownInterval);
+                        }
+                    }, 1000);
+
+                    adminButtonTimer = setTimeout(() => {
+                        btnAdminRegister.classList.add('hidden');
+                        btnAdminHistory.classList.add('hidden');
+                    }, 5000);
+                } else {
+                    btnAdminRegister.classList.add('hidden');
+                    btnAdminHistory.classList.add('hidden');
+                }
+            } catch (e) {}
+        }
+
+        // Gửi yêu cầu chấm công vào ('in') hoặc ra ('out') về máy chủ và hiển thị thông báo kết quả
+        async function submitAttendance(loai) {
+            if (!currentEmployee || isSubmitting) return;
+            isSubmitting = true;
+
+            btnCheckin.disabled = true;
+            btnCheckout.disabled = true;
+
+            try {
+                const res = await fetch('/cham-cong/checkin', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     },
                     body: JSON.stringify({
-                        ma_nhan_vien: maNhanVien
+                        ma_nhan_vien: currentEmployee.ma_nhan_vien,
+                        loai_cham_cong: loai
                     })
                 });
 
                 const data = await res.json();
-
-                if (data.is_admin && data.redirect_url) {
-                    const roleText = (data.role_label || 'ADMIN / HR').toUpperCase();
-                    btnAdminRegister.innerHTML = `<span>🔐</span> NHẬN DIỆN ${roleText} — CHUYỂN SANG ĐĂNG KÝ FACEID`;
-                    btnAdminRegister.href = data.redirect_url;
-                    adminRegisterBox.classList.remove('hidden');
-                } else {
-                    adminRegisterBox.classList.add('hidden');
-                    btnAdminRegister.href = '#';
-                }
+                showToast(
+                    data.success,
+                    data.ho_ten || currentEmployee.ho_ten,
+                    data.success ? `${data.loai} • ${data.thoi_gian}` : data.message
+                );
             } catch (err) {
-                console.error("Lỗi kiểm tra quyền Admin qua FaceID:", err);
-                adminRegisterBox.classList.add('hidden');
+                showToast(false, 'Lỗi kết nối', 'Không thể đồng bộ dữ liệu về máy chủ.');
             } finally {
-                isCheckingAdmin = false;
+                setTimeout(() => {
+                    isSubmitting = false;
+                    if (currentEmployee) {
+                        btnCheckin.disabled = false;
+                        btnCheckout.disabled = false;
+                    }
+                }, 1500);
             }
         }
 
-        function resetState(msg) {
-            detectedEmployee = null;
-            lastCheckedEmployeeCode = null;
-            adminRegisterBox.classList.add('hidden');
-            btnAdminRegister.href = '#';
-            statusText.innerText = msg;
-            toggleButtons(false);
+        // Hiển thị hộp thông báo nổi (Toast) trạng thái thành công hoặc lỗi trong 4 giây
+        function showToast(isSuccess, title, subtitle) {
+            const toast = document.getElementById('result-toast');
+            const icon = document.getElementById('toast-icon');
+            const titleEl = document.getElementById('toast-title');
+            const subEl = document.getElementById('toast-sub');
+
+            toast.className = isSuccess ? 'toast' : 'toast err';
+            icon.textContent = isSuccess ? '✓' : '!';
+            titleEl.textContent = title;
+            subEl.textContent = subtitle;
+
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
         }
 
-        function toggleButtons(enable) {
-            btnCheckin.disabled = !enable;
-            btnCheckout.disabled = !enable;
-        }
-
-        function handleAction(type) {
-            if (!detectedEmployee || isProcessing) return;
-
-            isProcessing = true;
-            toggleButtons(false);
-
-            showResult(`⏳ Đang ghi nhận lượt ${type === 'in' ? 'Check-in' : 'Check-out'}...`,
-                'bg-blue-600/30 text-blue-300 border border-blue-500');
-
-            fetch("{{ route('chamcong.luu') }}", {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-                    },
-                    body: JSON.stringify({
-                        ma_nhan_vien: detectedEmployee.ma_nhan_vien,
-                        loai_cham_cong: type
-                    })
-                })
-                .then(res => res.json())
-                .then(data => {
-                    if (data.success) {
-                        showResult(`✅ ${data.loai} thành công: ${data.ho_ten} (${data.thoi_gian})`,
-                            'bg-emerald-600/30 text-emerald-300 border border-emerald-500');
-                    } else {
-                        showResult(`❌ ${data.message || 'Lỗi chấm công!'}`,
-                            'bg-red-600/30 text-red-300 border border-red-500');
-                    }
-
-                    setTimeout(() => {
-                        isProcessing = false;
-                        resultBox.classList.add('hidden');
-                    }, 5000);
-                })
-                .catch(err => {
-                    console.error("Lỗi gửi dữ liệu:", err);
-                    showResult("❌ Lỗi kết nối khi lưu chấm công!", 'bg-red-600/30 text-red-300 border border-red-500');
-                    setTimeout(() => {
-                        isProcessing = false;
-                    }, 5000);
-                });
-        }
-
-        function showResult(message, classes) {
-            resultBox.className = `p-3 rounded-xl font-bold text-base transition-all duration-300 ${classes}`;
-            resultBox.innerText = message;
-            resultBox.classList.remove('hidden');
-        }
-
-        document.addEventListener("DOMContentLoaded", initSystem);
+        window.addEventListener('DOMContentLoaded', initApp);
     </script>
 </body>
-
 </html>

@@ -77,10 +77,10 @@
 
                 @if ($hasPerm('NS_018'))
                     <a class="flex items-center justify-between px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('phe_duyet.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
-                        href="{{ route('phe_duyet.index') }}">
+                        href="{{ route('nhan_su.index') }}">
                         <div class="flex items-center gap-space-sm">
                             <span class="material-symbols-outlined text-[20px]">fact_check</span>
-                            <span>Duyệt hồ sơ nhân viên</span>
+                            <span>Hồ sơ nhân viên</span>
                         </div>
                         @if (($pendingApprovalCount ?? 0) > 0)
                             <span

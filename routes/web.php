@@ -16,7 +16,7 @@ use App\Models\YeuCauCapNhatNhanVien;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-require __DIR__.'/nhan_su.php';
+require __DIR__ . '/nhan_su.php';
 require __DIR__ . '/phong_ban.php';
 // Điều hướng trang gốc '/'
 Route::get('/', function () {
@@ -165,11 +165,9 @@ Route::middleware(['auth', 'permission.scope'])->group(function () {
 */
 //Máy Chấm Công Độc Lập - KHÔNG Cần Đăng Nhập
 Route::get('/cham-cong', [ChamCongController::class, 'index'])->name('chamcong.index');
-Route::get('/cham-cong/face-database', [ChamCongController::class, 'getFaceDatabase'])->name('chamcong.face.database');
-Route::get('/cham-cong/face-data', [ChamCongController::class, 'getFaceDatabase'])->name('chamcong.facedata');
+Route::get('/cham-cong/face-database', [ChamCongController::class, 'getFaceDatabase'])->name('chamcong.face_database');
 Route::post('/cham-cong/checkin', [ChamCongController::class, 'storeCheckin'])->name('chamcong.checkin');
-Route::post('/cham-cong/luu', [ChamCongController::class, 'storeCheckin'])->name('chamcong.luu');
-
+Route::post('/cham-cong/verify-admin', [ChamCongController::class, 'verifyAdminByFace'])->name('chamcong.verify_admin');
 // Quét mặt kiểm tra có phải Admin, HR để hiện nút mở trang đăng ký FaceID
 Route::post('/cham-cong/kiem-tra-admin-faceid', [ChamCongController::class, 'verifyAdminByFace'])
     ->name('chamcong.verify.admin.face');
@@ -186,4 +184,8 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     Route::get('/cham-cong/dang-ky-faceid', [ChamCongController::class, 'showFaceRegister'])->name('chamcong.face.register.form');
     Route::post('/cham-cong/dang-ky-faceid', [ChamCongController::class, 'saveFaceVector'])->name('chamcong.face.register');
     Route::post('/nhan-vien/save-face', [ChamCongController::class, 'saveFaceVector'])->name('nhanvien.save_face');
+
+    Route::get('/lich-su-cham-cong', [ChamCongController::class, 'lichSuChamCong'])->name('chamcong.lich_su');
+    Route::get('/lich-su-cham-cong/xuat-excel', [ChamCongController::class, 'xuatExcel'])->name('chamcong.xuat_excel');
+    Route::put('/lich-su-cham-cong/{id}', [ChamCongController::class, 'capNhatChamCong'])->name('chamcong.cap_nhat');
 });

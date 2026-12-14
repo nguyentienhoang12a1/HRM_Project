@@ -9,6 +9,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\CellAlignment;
+use OpenSpout\Common\Entity\Style\Color;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Writer;
 
 class ChamCongController extends Controller
 {
@@ -29,12 +35,12 @@ class ChamCongController extends Controller
             return false;
         }
 
-        if (method_exists($taiKhoan, 'isAdmin') && $taiKhoan->isAdmin()) {
+        if (method_exists($taiKhoan, 'isAdmin') &&$taiKhoan->isAdmin()) {
             return true;
         }
 
         if (method_exists($taiKhoan, 'vaiTros')) {
-            $roles = $taiKhoan->vaiTros()->pluck('VaiTro.ma_vai_tro')->toArray();
+            $roles =$taiKhoan->vaiTros()->pluck('VaiTro.ma_vai_tro')->toArray();
             return !empty(array_intersect($roles, ['VT_Admin', 'VT_HR']));
         }
 
@@ -48,11 +54,10 @@ class ChamCongController extends Controller
     public function verifyAdminByFace(Request $request)
     {
         $request->validate([
-            'ma_nhan_vien' => 'required|string|exists:NhanVien,ma_nhan_vien',
+            'ma_nhan_vien' => 'required|string|exists:nhanvien,ma_nhan_vien',
         ]);
 
-        $maNhanVien = $request->input('ma_nhan_vien');
-        $taiKhoan = $this->findTaiKhoanByMaNhanVien($maNhanVien);
+        $maNhanVien = $request->input('ma_nhan_vien');$taiKhoan = $this->findTaiKhoanByMaNhanVien($maNhanVien);
 
         if (!$this->canManageFaceId($taiKhoan)) {
             return response()->json([
@@ -63,16 +68,15 @@ class ChamCongController extends Controller
         }
 
         Auth::login($taiKhoan);
-        $request->session()->regenerate();
-        $request->session()->put('last_activity_timestamp', time());
+        $request->session()->regenerate();$request->session()->put('last_activity_timestamp', time());
 
         $roles = [];
         if (method_exists($taiKhoan, 'vaiTros')) {
-            $roles = $taiKhoan->vaiTros()->pluck('VaiTro.ma_vai_tro')->toArray();
-            $request->session()->put('user_roles', $roles);
+            $roles =$taiKhoan->vaiTros()->pluck('VaiTro.ma_vai_tro')->toArray();
+            $request->session()->put('user_roles',$roles);
         }
 
-        $roleLabel = in_array('VT_Admin', $roles, true) ? 'Admin' : 'HR';
+        $roleLabel = in_array('VT_Admin',$roles, true) ? 'Admin' : 'HR';
 
         return response()->json([
             'success'      => true,
@@ -89,13 +93,13 @@ class ChamCongController extends Controller
     private function findTaiKhoanByMaNhanVien(string $maNhanVien): ?TaiKhoan
     {
         if (Schema::hasColumn('TaiKhoan', 'ma_nhan_vien')) {
-            $tk = TaiKhoan::where('ma_nhan_vien', $maNhanVien)->first();
+            $tk = TaiKhoan::where('ma_nhan_vien',$maNhanVien)->first();
             if ($tk) {
                 return $tk;
             }
         }
 
-        $nhanVien = NhanVien::where('ma_nhan_vien', $maNhanVien)->first();
+        $nhanVien = NhanVien::where('ma_nhan_vien',$maNhanVien)->first();
         if (!$nhanVien) {
             return null;
         }
@@ -119,9 +123,9 @@ class ChamCongController extends Controller
     public function showFaceRegister(Request $request)
     {
         $danhSachNhanVien = NhanVien::orderBy('ma_nhan_vien', 'asc')->get();
-        $maNhanVien = $request->query('ma_nhan_vien');
-        $nhanVien = $maNhanVien
-            ? $danhSachNhanVien->firstWhere('ma_nhan_vien', $maNhanVien)
+        $maNhanVien =$request->query('ma_nhan_vien');
+        $nhanVien =$maNhanVien
+            ? $danhSachNhanVien->firstWhere('ma_nhan_vien',$maNhanVien)
             : null;
 
         if (view()->exists('nhanvien.dang_ky_faceid')) {
@@ -163,7 +167,7 @@ class ChamCongController extends Controller
      */
     public function saveFaceVector(Request $request)
     {
-        $user = $request->user();
+        $user =$request->user();
 
         if (!$this->canManageFaceId($user)) {
             return response()->json([
@@ -172,8 +176,8 @@ class ChamCongController extends Controller
             ], 403);
         }
 
-        $validated = $request->validate([
-            'ma_nhan_vien' => 'required|string|exists:NhanVien,ma_nhan_vien',
+        $validated =$request->validate([
+            'ma_nhan_vien' => 'required|string|exists:nhanvien,ma_nhan_vien',
             'face_vector'  => 'required',
         ]);
 
@@ -200,7 +204,7 @@ class ChamCongController extends Controller
             'loai_cham_cong' => 'nullable|in:in,out',
         ]);
 
-        $nhanVien = DB::table('NhanVien')
+        $nhanVien = DB::table('nhanvien')
             ->where('ma_nhan_vien', $request->ma_nhan_vien)
             ->first();
 
@@ -211,11 +215,10 @@ class ChamCongController extends Controller
             ], 404);
         }
 
-        $today = Carbon::today('Asia/Ho_Chi_Minh');
-        $now = Carbon::now('Asia/Ho_Chi_Minh');
-        $loaiButton = $request->input('loai_cham_cong');
+        $today = Carbon::today('Asia/Ho_Chi_Minh');$now = Carbon::now('Asia/Ho_Chi_Minh');
+        $loaiButton =$request->input('loai_cham_cong');
 
-        $luotCuoiHomNay = DB::table('ChamCong')
+        $luotCuoiHomNay = DB::table('chamcong')
             ->where('ma_nhan_vien', $nhanVien->ma_nhan_vien)
             ->whereDate('created_at', $today)
             ->orderBy('id', 'desc')
@@ -230,9 +233,9 @@ class ChamCongController extends Controller
                 ]);
             }
 
-            $isTangCa = (bool) $luotCuoiHomNay;
+            $isTangCa = (bool)$luotCuoiHomNay;
 
-            DB::table('ChamCong')->insert([
+            DB::table('chamcong')->insert([
                 'ma_nhan_vien'  => $nhanVien->ma_nhan_vien,
                 'thoi_gian_vao' => $now,
                 'trang_thai'    => $isTangCa ? 'Tăng ca' : 'Thành công',
@@ -240,7 +243,7 @@ class ChamCongController extends Controller
                 'updated_at'    => $now,
             ]);
 
-            $type = $isTangCa ? 'Check-in Tăng ca' : 'Check-in (Vào)';
+            $type =$isTangCa ? 'Check-in Tăng ca' : 'Check-in (Vào)';
         }
         // TRƯỜNG HỢP 2: CHECK-OUT (RA)
         else {
@@ -251,7 +254,7 @@ class ChamCongController extends Controller
                 ]);
             }
 
-            DB::table('ChamCong')
+            DB::table('chamcong')
                 ->where('id', $luotCuoiHomNay->id)
                 ->update([
                     'thoi_gian_ra' => $now,
@@ -270,36 +273,214 @@ class ChamCongController extends Controller
     }
 
     /**
-     * 6. Trang danh sách lịch sử chấm công (chỉ người đã đăng nhập mới xem được)
+     * Hàm dùng chung: Áp dụng phạm vi dữ liệu (Admin/HR vs Nhân viên) & bộ lọc Tháng/Năm
      */
-    public function lichSuChamCong()
+    private function buildAttendanceQuery(Request $request): array
     {
-        $lichSu = DB::table('ChamCong')
-            ->join('NhanVien', 'ChamCong.ma_nhan_vien', '=', 'NhanVien.ma_nhan_vien')
-            ->select('ChamCong.*', 'NhanVien.ho_va_ten as ho_ten')
-            ->orderBy('ChamCong.created_at', 'desc')
-            ->paginate(15);
+        $user = Auth::user();$isAdminOrHr = $this->canManageFaceId($user);
 
-        $lichSu->getCollection()->transform(function ($item) {
-            if (empty($item->thoi_gian_vao) || empty($item->thoi_gian_ra)) {
-                $item->thoi_luong = 'Đang làm việc';
-                return $item;
+        // Lấy mã nhân viên của tài khoản đang đăng nhập
+        $currentMaNv = null;
+        if ($user) {
+            $currentMaNv =$user->ma_nhan_vien ?? null;
+            if (!$currentMaNv && method_exists($user, 'nhanVien') &&$user->nhanVien) {
+                $currentMaNv =$user->nhanVien->ma_nhan_vien;
+            }
+        }
+
+        // Mặc định hiển thị tháng/năm hiện tại khi mở trang lần đầu
+        $now   = Carbon::now('Asia/Ho_Chi_Minh');
+        $thang =$request->has('thang') ? $request->input('thang') :$now->month;
+        $nam   =$request->has('nam') ? $request->input('nam') :$now->year;
+
+        $query = DB::table('chamcong')
+            ->join('nhanvien', 'chamcong.ma_nhan_vien', '=', 'nhanvien.ma_nhan_vien')
+            ->select('chamcong.*', 'nhanvien.ho_va_ten as ho_ten');
+
+        // 1. Phân quyền phạm vi: Admin/HR xem toàn bộ, Nhân viên chỉ xem của chính mình
+        if (!$isAdminOrHr) {
+            if ($currentMaNv) {
+                $query->where('chamcong.ma_nhan_vien',$currentMaNv);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        } elseif ($request->filled('keyword')) {$kw = trim($request->keyword);$query->where(function ($q) use ($kw) {
+                $q->where('nhanvien.ma_nhan_vien', 'like', "\%{$kw}%")
+                  ->orWhere('nhanvien.ho_va_ten', 'like', "%{$kw}%");
+            });
+        }
+
+        // 2. Lọc theo Tháng / Năm (hoặc khoảng ngày nếu có truyền)
+        if ($request->filled('tu_ngay') || $request->filled('den_ngay')) {
+            if ($request->filled('tu_ngay')) {
+                $query->whereDate('chamcong.thoi_gian_vao', '>=',$request->tu_ngay);
+            }
+            if ($request->filled('den_ngay')) {
+                $query->whereDate('chamcong.thoi_gian_vao', '<=',$request->den_ngay);
+            }
+        } else {
+            if (!empty($thang) &&$thang !== 'all') {
+                $query->whereMonth('chamcong.thoi_gian_vao', (int)$thang);
+            }
+            if (!empty($nam) &&$nam !== 'all') {
+                $query->whereYear('chamcong.thoi_gian_vao', (int)$nam);
+            }
+        }
+
+        // 3. Lọc theo trạng thái
+        if ($request->filled('trang_thai')) {
+            if ($request->trang_thai === 'chua_checkout') {$query->whereNull('chamcong.thoi_gian_ra');
+            } else {
+                $query->where('chamcong.trang_thai',$request->trang_thai);
+            }
+        }
+
+        return [
+            'query'       => $query,
+            'isAdminOrHr' => $isAdminOrHr,
+            'thang'       => $thang,
+            'nam'         => $nam,
+        ];
+    }
+
+    /**
+     * 6. Trang danh sách lịch sử chấm công (Phân quyền Admin/HR vs Nhân viên & Lọc theo Tháng/Năm)
+     */
+    public function lichSuChamCong(Request $request)
+    {
+        $built       = $this->buildAttendanceQuery($request);
+        $baseQuery   =$built['query'];
+        $isAdminOrHr =$built['isAdminOrHr'];
+        $thang       =$built['thang'];
+        $nam         =$built['nam'];
+
+        // Thống kê KPI khớp chính xác với kỳ và quyền đang xem
+        $allFiltered = (clone$baseQuery)->get();
+
+        $tongPhutLam = 0;
+        $ngayCongSet = [];
+        foreach ($allFiltered as$item) {
+            if ($item->thoi_gian_vao) {$vao = Carbon::parse($item->thoi_gian_vao);$ngayCongSet[$item->ma_nhan_vien . '_' .$vao->toDateString()] = true;
+
+                if ($item->thoi_gian_ra) {$tongPhutLam += $vao->diffInMinutes(Carbon::parse($item->thoi_gian_ra));
+                }
+            }
+        }
+
+        $thongKe = [
+            'tong_luot'     => $allFiltered->count(),
+            'so_ngay_cong'  => count($ngayCongSet),
+            'dang_lam_viec' => $allFiltered->whereNull('thoi_gian_ra')->count(),
+            'luot_tang_ca'  => $allFiltered->where('trang_thai', 'Tăng ca')->count(),
+            'tong_gio_lam'  => floor($tongPhutLam / 60) . 'g ' . ($tongPhutLam % 60) . 'p',
+        ];
+
+        // Lấy danh sách các năm có dữ liệu chấm công để hiển thị dropdown chọn năm
+        $danhSachNam = DB::table('chamcong')
+            ->selectRaw('DISTINCT YEAR(thoi_gian_vao) as nam')
+            ->whereNotNull('thoi_gian_vao')
+            ->orderBy('nam', 'desc')
+            ->pluck('nam')
+            ->toArray();
+
+        $currentYear = Carbon::now('Asia/Ho_Chi_Minh')->year;
+        if (!in_array($currentYear,$danhSachNam)) {
+            array_unshift($danhSachNam,$currentYear);
+        }
+
+        $lichSu =$baseQuery->orderBy('chamcong.thoi_gian_vao', 'desc')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('chamcong.lich_su', compact(
+            'lichSu',
+            'thongKe',
+            'isAdminOrHr',
+            'thang',
+            'nam',
+            'danhSachNam'
+        ));
+    }
+
+    /**
+     * 7. Cập nhật giờ vào/ra thủ công (Chỉ Admin/HR được phép thực hiện)
+     */
+    public function capNhatChamCong(Request $request,$id)
+    {
+        if (!$this->canManageFaceId(Auth::user())) {
+            abort(403, 'Bạn không có quyền chỉnh sửa dữ liệu chấm công.');
+        }
+
+        $request->validate([
+            'thoi_gian_vao' => 'required|date',
+            'thoi_gian_ra'  => 'nullable|date|after_or_equal:thoi_gian_vao',
+            'trang_thai'    => 'required|string|max:50',
+        ], [
+            'thoi_gian_ra.after_or_equal' => 'Thời gian ra phải sau hoặc bằng thời gian vào.',
+        ]);
+
+        DB::table('chamcong')->where('id', $id)->update([
+            'thoi_gian_vao' => Carbon::parse($request->thoi_gian_vao),
+            'thoi_gian_ra'  => $request->thoi_gian_ra ? Carbon::parse($request->thoi_gian_ra) : null,
+            'trang_thai'    => $request->trang_thai,
+            'updated_at'    => Carbon::now('Asia/Ho_Chi_Minh'),
+        ]);
+
+        return back()->with('success_message', 'Đã cập nhật bản ghi chấm công thành công!');
+    }
+
+    /**
+     * 8. Xuất file Excel chuẩn (.xlsx) bằng OpenSpout v5 (Giữ nguyên quyền & bộ lọc tháng/năm)
+     */
+    public function xuatExcel(Request $request)
+    {
+        $built   = $this->buildAttendanceQuery($request);
+        $records =$built['query']->orderBy('chamcong.thoi_gian_vao', 'desc')->get();
+
+        $suffixThang = ($built['thang'] &&$built['thang'] !== 'all') ? '_T' . str_pad($built['thang'], 2, '0', STR_PAD_LEFT) : '';$suffixNam   = ($built['nam'] &&$built['nam'] !== 'all') ? '_' . $built['nam'] : '';$fileName    = 'lich_su_cham_cong' . $suffixThang .$suffixNam . '_' . date('His') . '.xlsx';
+
+        return response()->streamDownload(function () use ($records) {
+            $writer = new Writer();$writer->openToFile('php://output');
+
+            $headerStyle = (new Style())
+                ->withFontBold(true)
+                ->withFontColor(Color::WHITE)
+                ->withBackgroundColor('1E40AF')
+                ->withCellAlignment(CellAlignment::CENTER);
+
+            $headerCells = array_map(fn($value) => Cell::fromValue($value,$headerStyle), [
+                'STT',
+                'Mã nhân viên',
+                'Họ và tên',
+                'Ngày chấm công',
+                'Thời gian vào',
+                'Thời gian ra',
+                'Tổng thời gian làm',
+                'Trạng thái',
+            ]);
+
+            $writer->addRow(new Row($headerCells));
+
+            foreach ($records as$index => $row) {$vao = $row->thoi_gian_vao ? Carbon::parse($row->thoi_gian_vao) : null;
+                $ra  = $row->thoi_gian_ra ? Carbon::parse($row->thoi_gian_ra) : null;
+
+                $tongGio = 'Chưa Check-out';
+                if ($vao &&$ra) {
+                    $tongPhut =$vao->diffInMinutes($ra);$tongGio  = floor($tongPhut / 60) . ' giờ ' . ($tongPhut % 60) . ' phút';
+                }
+
+                $writer->addRow(Row::fromValues([$index + 1,
+                    $row->ma_nhan_vien,$row->ho_ten,
+                    $vao ? $vao->format('d/m/Y') : '---',
+                    $vao ? $vao->format('H:i:s') : '---',
+                    $ra ? $ra->format('H:i:s') : 'Đang làm việc',
+                    $tongGio,$row->trang_thai,
+                ]));
             }
 
-            $vao = Carbon::parse($item->thoi_gian_vao);
-            $ra = Carbon::parse($item->thoi_gian_ra);
-
-            if ($ra->lessThan($vao)) {
-                $item->thoi_luong = '0 giờ 0 phút';
-                return $item;
-            }
-
-            $diff = $vao->diff($ra);
-            $item->thoi_luong = sprintf('%d giờ %d phút', ($diff->days * 24) + $diff->h, $diff->i);
-
-            return $item;
-        });
-
-        return view('chamcong.lich_su', compact('lichSu'));
+            $writer->close();
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 }
