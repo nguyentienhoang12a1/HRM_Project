@@ -362,6 +362,15 @@
             window.toastTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
         }
 
+        // Xóa sạch trạng thái nút Admin khi người dùng bấm nút Back trên điện thoại (bfcache)
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) {
+                btnAdminRegister.classList.add('hidden');
+                btnAdminHistory.classList.add('hidden');
+                lastVerifiedAdminCode = null;
+            }
+        });
+
         window.addEventListener('DOMContentLoaded', initApp);
     </script>
 </body>

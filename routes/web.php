@@ -4,20 +4,18 @@ use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\OTPController;
 use App\Http\Controllers\Auth\PasswordController;
-use App\Http\Controllers\ChamCongController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\ThongBaoController;
-use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Models\HoSoChoPheDuyet;
-use App\Models\NhanVien;
 use App\Models\NhatKyHeThong;
-use App\Models\PhongBan;
 use App\Models\YeuCauCapNhatNhanVien;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 require __DIR__ . '/nhan_su.php';
 require __DIR__ . '/phong_ban.php';
+require __DIR__ . '/cham_cong.php';
+
 // Điều hướng trang gốc '/'
 Route::get('/', function () {
     return Auth::check() ? redirect()->route('dashboard') : redirect()->route('login');
@@ -45,7 +43,6 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [ForgotPasswordController::class, 'resetPassword'])->name('password.update');
     Route::post('/reset-password/resend-otp', [ForgotPasswordController::class, 'resendResetOtp'])->name('password.otp.resend');
 });
-
 
 /*
 |--------------------------------------------------------------------------
@@ -157,35 +154,4 @@ Route::middleware(['auth', 'permission.scope'])->group(function () {
             Route::put('/roles/{id}', [RoleController::class, 'update'])
                 ->name('roles.update');
         });
-});
-/*
-|--------------------------------------------------------------------------
-| Nhóm Route quản lý chấm công
-|--------------------------------------------------------------------------
-*/
-//Máy Chấm Công Độc Lập - KHÔNG Cần Đăng Nhập
-Route::get('/cham-cong', [ChamCongController::class, 'index'])->name('chamcong.index');
-Route::get('/cham-cong/face-database', [ChamCongController::class, 'getFaceDatabase'])->name('chamcong.face_database');
-Route::post('/cham-cong/checkin', [ChamCongController::class, 'storeCheckin'])->name('chamcong.checkin');
-Route::post('/cham-cong/verify-admin', [ChamCongController::class, 'verifyAdminByFace'])->name('chamcong.verify_admin');
-// Quét mặt kiểm tra có phải Admin, HR để hiện nút mở trang đăng ký FaceID
-Route::post('/cham-cong/kiem-tra-admin-faceid', [ChamCongController::class, 'verifyAdminByFace'])
-    ->name('chamcong.verify.admin.face');
-
-//Lịch Sử Chấm Công - Đăng Nhập Hệ Thống Mới Xem Được
-
-Route::middleware(['auth'])->group(function () {
-    Route::get('/cham-cong/lich-su', [ChamCongController::class, 'lichSuChamCong'])->name('chamcong.lichsu');
-});
-
-// Đăng Ký FaceID - Chỉ Admin, HR Mới Được Truy Cập & Lưu
-
-Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
-    Route::get('/cham-cong/dang-ky-faceid', [ChamCongController::class, 'showFaceRegister'])->name('chamcong.face.register.form');
-    Route::post('/cham-cong/dang-ky-faceid', [ChamCongController::class, 'saveFaceVector'])->name('chamcong.face.register');
-    Route::post('/nhan-vien/save-face', [ChamCongController::class, 'saveFaceVector'])->name('nhanvien.save_face');
-
-    Route::get('/lich-su-cham-cong', [ChamCongController::class, 'lichSuChamCong'])->name('chamcong.lich_su');
-    Route::get('/lich-su-cham-cong/xuat-excel', [ChamCongController::class, 'xuatExcel'])->name('chamcong.xuat_excel');
-    Route::put('/lich-su-cham-cong/{id}', [ChamCongController::class, 'capNhatChamCong'])->name('chamcong.cap_nhat');
 });
