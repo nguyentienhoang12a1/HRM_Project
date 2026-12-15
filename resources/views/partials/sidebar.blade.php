@@ -2,6 +2,24 @@
     $perms = $authPermissions ?? [];
     $hasPerm = fn(string $code) => in_array(strtoupper($code), $perms, true);
     $isRoute = fn(string ...$patterns) => request()->routeIs(...$patterns);
+
+    /** @var \App\Models\TaiKhoan|null $currentUser */
+    $currentUser = \Illuminate\Support\Facades\Auth::user();
+    $currentUser?->loadMissing('vaiTros');
+
+    $isAdminOrHr = ($isAdmin ?? false)
+        || $hasPerm('NS_018')
+        || $hasPerm('NS_011')
+        || ($currentUser && $currentUser->vaiTros->contains(function ($vt) {
+            $ma = mb_strtoupper(trim((string) ($vt->ma_vai_tro ?? '')));
+            $ten = mb_strtoupper(trim((string) ($vt->ten_vai_tro ?? '')));
+            return str_contains($ma, 'ADMIN')
+                || str_contains($ma, 'HR')
+                || str_contains($ten, 'ADMIN')
+                || str_contains($ten, 'QUẢN TRỊ')
+                || str_contains($ten, 'HR')
+                || str_contains($ten, 'NHÂN SỰ');
+        }));
 @endphp
 <aside
     class="fixed left-0 top-0 h-screen w-72 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between select-none overflow-y-auto">
@@ -33,25 +51,17 @@
                     <span>Tổng quan Dashboard</span>
                 </a>
 
-                @if ($hasPerm('NS_025'))
-                    <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('phong_ban.org_chart') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
-                        href="{{ route('phong_ban.org_chart') }}">
-                        <span class="material-symbols-outlined text-[20px]">account_tree</span>
-                        <span>Cơ cấu Tổ chức</span>
-                    </a>
-                @endif
-
-                @if ($hasPerm('NS_012'))
+                @if ($isAdminOrHr)
                     <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('nhan_su.index', 'nhan_su.index_show', 'nhan_su.show', 'nhan_su.edit', 'nhan_su.review_update', 'nhan_su.history') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
                         href="{{ route('nhan_su.index') }}">
                         <span class="material-symbols-outlined text-[20px]">badge</span>
                         <span>Nhân sự &amp; Hồ sơ</span>
                     </a>
-                @elseif($hasPerm('NS_013'))
+                @else
                     <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('nhan_su.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
                         href="{{ route('nhan_su.index_show') }}">
                         <span class="material-symbols-outlined text-[20px]">badge</span>
-                        <span>Hồ sơ cá nhân</span>
+                        <span>Hồ sơ nhân viên</span>
                     </a>
                 @endif
 
@@ -76,24 +86,18 @@
                 @endif
 
                 @if ($hasPerm('NS_018'))
-                    <a class="flex items-center justify-between px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('phe_duyet.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
-                        href="{{ route('nhan_su.index') }}">
-                        <div class="flex items-center gap-space-sm">
-                            <span class="material-symbols-outlined text-[20px]">fact_check</span>
-                            <span>Hồ sơ nhân viên</span>
-                        </div>
-                        @if (($pendingApprovalCount ?? 0) > 0)
-                            <span
-                                class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-xs font-bold">{{ $pendingApprovalCount }}</span>
-                        @endif
-                    </a>
-
                     <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('admin.roles.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
                         href="{{ route('admin.roles.index') }}">
                         <span class="material-symbols-outlined text-[20px]">admin_panel_settings</span>
                         <span>Phân quyền Tài khoản</span>
                     </a>
                 @endif
+
+                <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('so_hoa.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
+                    href="{{ route('so_hoa.index') }}">
+                    <span class="material-symbols-outlined text-[20px]">document_scanner</span>
+                    <span>Số hóa giấy tờ</span>
+                </a>
 
                 <a class="flex items-center justify-between px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('phong_ban.index', 'phong_ban.index_show', 'phong_ban.nhan_vien') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
                     href="{{ route('phong_ban.index') }}">

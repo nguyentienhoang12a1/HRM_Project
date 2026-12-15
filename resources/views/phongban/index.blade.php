@@ -106,11 +106,11 @@
 
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         @if($canViewOrgChart)
-                            <a href="{{ route('phong_ban.org_chart') }}"
-                                style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border-radius: 11px; background-color: #f1f5f9; color: #0f294a; font-size: 13px; font-weight: 700; border: 1px solid #cbd5e1; text-decoration: none;">
+                            <button type="button" onclick="openOrgChartModal()"
+                                style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border-radius: 11px; background-color: #f1f5f9; color: #0f294a; font-size: 13px; font-weight: 700; border: 1px solid #cbd5e1; cursor: pointer;">
                                 <span class="material-symbols-outlined" style="font-size: 18px;">account_tree</span>
                                 <span>Sơ đồ công ty</span>
-                            </a>
+                            </button>
                         @endif
 
                         <a href="{{ route('phong_ban.nhan_vien', ['ma_phong_ban' => $myDept->ma_phong_ban]) }}"
@@ -236,10 +236,6 @@
 
                         <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0;">
                             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                <span style="padding: 2px 10px; border-radius: 999px; background-color: #dbeafe; color: #1e40af; font-size: 11px; font-weight: 800; letter-spacing: 0.04em;">
-                                    USE CASE NS-021
-                                </span>
-                                <span style="color: #94a3b8; font-size: 12px;">•</span>
                                 <span style="font-size: 13px; color: #64748b; font-weight: 500;">
                                     Phân hệ Quản lý Nhân sự &amp; Cơ cấu Tổ chức
                                 </span>
@@ -257,12 +253,12 @@
 
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0;">
                         @if($canViewOrgChart)
-                            <a href="{{ route('phong_ban.org_chart') }}"
-                                style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 12px; background-color: #f1f5f9; color: #0f294a; font-size: 13.5px; font-weight: 700; border: 1px solid #cbd5e1; text-decoration: none; white-space: nowrap;"
+                            <button type="button" onclick="openOrgChartModal()"
+                                style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 12px; background-color: #f1f5f9; color: #0f294a; font-size: 13.5px; font-weight: 700; border: 1px solid #cbd5e1; cursor: pointer; white-space: nowrap;"
                                 class="hover:bg-surface-container-high transition-all">
                                 <span class="material-symbols-outlined" style="font-size: 20px;">account_tree</span>
                                 <span>Cơ cấu tổ chức</span>
-                            </a>
+                            </button>
                         @endif
 
                         @if($canManageDepartments)
@@ -582,4 +578,6 @@
             }
         }
     </script>
+    // Khung cơ cấu tổ chức
+    @include('phongban.org_chart', ['asModal' => true])
 @endsection
