@@ -3,6 +3,7 @@
 use App\Http\Controllers\NhanSuController;
 use App\Http\Controllers\PheDuyetController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\SoHoaTaiLieuController;
 
 Route::middleware(['auth', 'permission.scope'])->group(function () {
     // NS-012 (+ NS-016 tìm kiếm, NS-017 lọc): Danh sách nhân viên
@@ -77,4 +78,10 @@ Route::middleware(['auth', 'permission.scope'])->group(function () {
             Route::post('/cap-nhat/{id}/duyet', [PheDuyetController::class, 'approveUpdateRequest'])->name('cap_nhat.approve');
             Route::post('/cap-nhat/{id}/tu-choi', [PheDuyetController::class, 'rejectUpdateRequest'])->name('cap_nhat.reject');
         });
+
+});
+Route::prefix('so-hoa-tai-lieu')->name('so_hoa.')->middleware(['auth'])->group(function () {
+    Route::get('/', [SoHoaTaiLieuController::class, 'index'])->name('index');
+    Route::post('/trich-xuat', [SoHoaTaiLieuController::class, 'extract'])->name('extract');
+    Route::post('/luu-ho-so', [SoHoaTaiLieuController::class, 'apply'])->name('apply');
 });
