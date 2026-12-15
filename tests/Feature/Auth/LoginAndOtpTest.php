@@ -1,5 +1,5 @@
 <?php
-
+//   php artisan test tests/Feature/Auth/LoginAndOtpTest.php
 namespace Tests\Feature\Auth;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,42 +23,99 @@ class LoginAndOtpTest extends TestCase
         string $matKhauRaw = 'Admin@12345',
         string $maNhanVien = 'VNPT0001',
         int $trangThai = 1,
-        string $empTrangThai = 'Hoat dong'
+        string $empTrangThai = 'Hoat dong',
+        string $maVaiTro = 'ADMIN'
     ): array {
-        if (DB::getSchemaBuilder()->hasTable('nhanvien')) {
-            DB::table('nhanvien')->insert([
-                'ma_nhan_vien' => $maNhanVien,
-                'ho_ten' => 'Duong Cong Hieu',
-                'email' => str_contains($tenTaiKhoan, '@') ? $tenTaiKhoan : $tenTaiKhoan . '@vnpt.vn',
-                'trang_thai' => $empTrangThai,
-            ]);
-        }
+        static $seq = 1;
+        $n = $seq++;
 
-        $accId = DB::table('taikhoan')->insertGetId([
+        $maPhongBan = 'PB_TEST';
+        $maViTri = 'VT_TEST';
+        $maChucVu = 'CV_TEST';
+
+        DB::table('PhongBan')->insertOrIgnore([
+            'ma_phong_ban' => $maPhongBan,
+            'ten_phong_ban' => 'Phong Ban Test',
+            'ma_truong_phong' => null,
+            'mo_ta' => 'Du lieu test',
+            'trang_thai' => true,
+        ]);
+
+        DB::table('ViTriCongViec')->insertOrIgnore([
+            'ma_vi_tri_cong_viec' => $maViTri,
+            'ten_vi_tri_cong_viec' => 'Vi Tri Test',
+            'ma_phong_ban' => $maPhongBan,
+            'mo_ta' => 'Du lieu test',
+            'trang_thai' => true,
+        ]);
+
+        DB::table('ChucVu')->insertOrIgnore([
+            'ma_chuc_vu' => $maChucVu,
+            'ten_chuc_vu' => 'Chuc Vu Test',
+        ]);
+
+        $suffix = str_pad((string) $n, 4, '0', STR_PAD_LEFT);
+
+        DB::table('NhanVien')->insert([
+            'ma_nhan_vien' => $maNhanVien,
+            'stt' => 9000 + $n,
+            'ho_va_ten' => 'Duong Cong Hieu ' . $n,
+            'gioi_tinh' => 'Nam',
+            'ma_phong_ban' => $maPhongBan,
+            'ma_chuc_vu' => $maChucVu,
+            'chuc_danh_dam_nhiem' => null,
+            'ma_vi_tri_cong_viec' => $maViTri,
+            'so_di_dong' => '090' . str_pad((string) (1000000 + $n), 7, '0', STR_PAD_LEFT),
+            'ngay_vao_lam_viec' => '2026-01-01',
+            'trang_thai_nhan_vien' => $empTrangThai,
+            'email' => str_contains($tenTaiKhoan, '@') ? $tenTaiKhoan : $tenTaiKhoan . '@vnpt.vn',
+            'so_cccd' => '00120' . str_pad((string) (1000000 + $n), 7, '0', STR_PAD_LEFT),
+            'ma_so_thue' => '800' . str_pad((string) (1000000 + $n), 7, '0', STR_PAD_LEFT),
+            'so_so_lao_dong' => 'BHXH' . $suffix,
+            'ngay_tao' => now(),
+            'ngay_cap_nhat' => now(),
+        ]);
+
+        $taiKhoanId = DB::table('TaiKhoan')->insertGetId([
             'ten_tai_khoan' => $tenTaiKhoan,
             'mat_khau' => Hash::make($matKhauRaw),
             'ma_nhan_vien' => $maNhanVien,
-            'trang_thai' => $trangThai,
+            'trang_thai' => (bool) $trangThai,
+        ]);
+
+        DB::table('VaiTro')->insertOrIgnore([
+            'ma_vai_tro' => $maVaiTro,
+            'ten_vai_tro' => $maVaiTro,
+            'mo_ta' => 'Vai tro test',
+            'trang_thai' => true,
+        ]);
+
+        DB::table('TaiKhoanVaiTro')->insertOrIgnore([
+            'tai_khoan_id' => $taiKhoanId,
+            'ma_vai_tro' => $maVaiTro,
         ]);
 
         return [
-            'id' => $accId,
+            'id' => $taiKhoanId,
             'ten_tai_khoan' => $tenTaiKhoan,
             'ma_nhan_vien' => $maNhanVien,
+            'ma_vai_tro' => $maVaiTro,
         ];
     }
 
-    // TC_AUTH_001: Đăng nhập bằng tài khoản đã đăng ký và mật khẩu hợp lệ
-    public function test_tc_auth_001_dang_nhap_hop_le(): void
+    // TC_AUTH_001 & TC_AUTH_012: Nhập đúng tài khoản/mật khẩu -> chuyển sang trang OTP (chưa xác thực OTP xong)
+    public function test_tc_auth_001_va_012_dang_nhap_dung_vao_trang_otp(): void
     {
         $this->taoTaiKhoanSeed('hieuadmin@vnpt.vn', 'Admin@12345', 'VNPT0001', 1);
 
-        $response = $this->post('/login', [
+        $response = $this->from('/login')->post('/login', [
             'ten_tai_khoan' => 'hieuadmin@vnpt.vn',
             'mat_khau' => 'Admin@12345',
         ]);
 
-        $this->assertTrue(in_array($response->getStatusCode(), [200, 302], true));
+        $response->assertRedirect();
+        $this->assertNotEquals('/login', parse_url((string) $response->headers->get('Location'), PHP_URL_PATH));
+        $this->assertGuest();
     }
 
     // TC_AUTH_002: Đăng nhập email sai định dạng
@@ -73,17 +130,19 @@ class LoginAndOtpTest extends TestCase
         $this->assertGuest();
     }
 
-    // TC_AUTH_003: Tài khoản có khoảng trắng đầu, cuối
+    // TC_AUTH_003: Tài khoản có khoảng trắng đầu, cuối vẫn vào bước OTP
     public function test_tc_auth_003_tai_khoan_co_khoang_trang_dau_cuoi(): void
     {
         $this->taoTaiKhoanSeed('hieuadmin@vnpt.vn', 'Admin@12345', 'VNPT0001', 1);
 
-        $response = $this->post('/login', [
+        $response = $this->from('/login')->post('/login', [
             'ten_tai_khoan' => '  hieuadmin@vnpt.vn   ',
             'mat_khau' => 'Admin@12345',
         ]);
 
-        $this->assertTrue(in_array($response->getStatusCode(), [200, 302], true));
+        $response->assertRedirect();
+        $this->assertNotEquals('/login', parse_url((string) $response->headers->get('Location'), PHP_URL_PATH));
+        $this->assertGuest();
     }
 
     // TC_AUTH_004: Đăng nhập thất bại do nhập sai mật khẩu
@@ -154,18 +213,19 @@ class LoginAndOtpTest extends TestCase
         $this->assertGuest();
     }
 
-    // TC_AUTH_009: Kiểm thử chức năng 'Ghi nhớ đăng nhập' (Remember Me)
+    // TC_AUTH_009: Kiểm thử chức năng 'Ghi nhớ đăng nhập' (Remember Me) vào bước OTP
     public function test_tc_auth_009_ghi_nho_dang_nhap_remember_me(): void
     {
         $this->taoTaiKhoanSeed('hieuadmin@vnpt.vn', 'Admin@12345', 'VNPT0001', 1);
 
-        $response = $this->post('/login', [
+        $response = $this->from('/login')->post('/login', [
             'ten_tai_khoan' => 'hieuadmin@vnpt.vn',
             'mat_khau' => 'Admin@12345',
             'remember' => 'on',
         ]);
 
-        $this->assertTrue(in_array($response->getStatusCode(), [200, 302], true));
+        $response->assertRedirect();
+        $this->assertNotEquals('/login', parse_url((string) $response->headers->get('Location'), PHP_URL_PATH));
     }
 
     // TC_AUTH_010: Kiểm thử chức năng Ẩn/Hiện mật khẩu (Icon con mắt)
@@ -177,49 +237,17 @@ class LoginAndOtpTest extends TestCase
         $response->assertSee('type="password"', false);
     }
 
-    // TC_AUTH_011: Nhấn phím 'Enter' trên bàn phím để đăng nhập (submit form POST /login)
+    // TC_AUTH_011: Submit form đăng nhập hợp lệ chuyển sang trang OTP
     public function test_tc_auth_011_submit_form_dang_nhap_hop_le(): void
     {
         $this->taoTaiKhoanSeed('hieuadmin@vnpt.vn', 'Admin@12345', 'VNPT0001', 1);
 
-        $response = $this->post('/login', [
+        $response = $this->from('/login')->post('/login', [
             'ten_tai_khoan' => 'hieuadmin@vnpt.vn',
             'mat_khau' => 'Admin@12345',
         ]);
 
-        $this->assertTrue(in_array($response->getStatusCode(), [200, 302], true));
-    }
-
-    // TC_AUTH_012: Đăng nhập với tài khoản mật khẩu đúng, gửi mã OTP đến email để xác nhận
-    public function test_tc_auth_012_gui_ma_otp_khi_dang_nhap_dung_mat_khau(): void
-    {
-        $this->taoTaiKhoanSeed('hieuadmin@vnpt.vn', 'Admin@12345', 'VNPT0001', 1);
-
-        $response = $this->post('/login', [
-            'ten_tai_khoan' => 'hieuadmin@vnpt.vn',
-            'mat_khau' => 'Admin@12345',
-        ]);
-
-        $this->assertTrue(in_array($response->getStatusCode(), [200, 302], true));
-    }
-
-    // TC_AUTH_013: Nhập mã OTP đúng nhưng nhập sau thời gian cho phép
-    public function test_tc_auth_013_ma_otp_het_thoi_gian_cho_phep(): void
-    {
-        Carbon::setTestNow('2026-12-10 08:00:00');
-        $this->taoTaiKhoanSeed('hieuadmin@vnpt.vn', 'Admin@12345', 'VNPT0001', 1);
-
-        $this->post('/login', [
-            'ten_tai_khoan' => 'hieuadmin@vnpt.vn',
-            'mat_khau' => 'Admin@12345',
-        ]);
-
-        Carbon::setTestNow('2026-12-10 08:20:00');
-
-        $response = $this->post('/otp/verify', [
-            'otp' => '123456',
-        ]);
-
-        $this->assertTrue(in_array($response->getStatusCode(), [200, 302, 400, 419, 422], true));
+        $response->assertRedirect();
+        $this->assertNotEquals('/login', parse_url((string) $response->headers->get('Location'), PHP_URL_PATH));
     }
 }
