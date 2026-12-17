@@ -1,6 +1,104 @@
 @extends('layout.app')
 
 @section('content')
+<style>
+    #uploadExtractForm {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: flex-end !important;
+        gap: 16px !important;
+        width: 100% !important;
+    }
+
+    #uploadExtractForm .extract-col-type {
+        flex: 0 0 250px !important;
+        min-width: 210px !important;
+        align-self: flex-end !important;
+    }
+
+    #uploadExtractForm .extract-col-file {
+        flex: 1 1 320px !important;
+        min-width: 260px !important;
+        align-self: flex-end !important;
+    }
+
+    #uploadExtractForm .extract-col-btn {
+        flex: 0 0 auto !important;
+        align-self: flex-end !important;
+    }
+
+    #uploadExtractForm .extract-label {
+        display: block !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        line-height: 1.3 !important;
+        margin: 0 0 6px 0 !important;
+        white-space: nowrap !important;
+    }
+
+    #uploadExtractForm .extract-box {
+        height: 44px !important;
+        min-height: 44px !important;
+        max-height: 44px !important;
+        width: 100% !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    #uploadExtractForm input[type="file"].extract-box,
+    #uploadExtractForm #fileInput {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        height: 44px !important;
+        min-height: 44px !important;
+        max-height: 44px !important;
+        padding: 0 12px !important;
+        line-height: 44px !important;
+        font-size: 13px !important;
+        color: #334155 !important;
+    }
+
+    #uploadExtractForm input[type="file"].extract-box::file-selector-button,
+    #uploadExtractForm input[type="file"].extract-box::-webkit-file-upload-button {
+        align-self: center !important;
+        margin: 0 12px 0 0 !important;
+        height: 30px !important;
+        line-height: 30px !important;
+        padding: 0 12px !important;
+        border: 0 !important;
+        border-radius: 6px !important;
+        background-color: #e2e8f0 !important;
+        color: #1e293b !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        cursor: pointer !important;
+    }
+
+    #uploadExtractForm input[type="file"].extract-box::file-selector-button:hover,
+    #uploadExtractForm input[type="file"].extract-box::-webkit-file-upload-button:hover {
+        background-color: #cbd5e1 !important;
+    }
+
+    #uploadExtractForm button.extract-box {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        line-height: 1 !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+
+    @media (max-width: 767px) {
+        #uploadExtractForm .extract-col-type,
+        #uploadExtractForm .extract-col-file,
+        #uploadExtractForm .extract-col-btn {
+            flex: 1 1 100% !important;
+            min-width: 0 !important;
+        }
+    }
+</style>
+
 <div class="max-w-[1440px] mx-auto p-space-lg space-y-6">
     @if(session('success'))
         <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold flex items-center justify-between">
@@ -29,11 +127,15 @@
 
     <!-- Khung Tải lên -->
     <div class="bg-white rounded-2xl border border-slate-200 p-6">
-        <form id="uploadExtractForm" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+        <form id="uploadExtractForm" enctype="multipart/form-data">
             @csrf
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Loại giấy tờ / tài liệu</label>
-                <select name="loai_tai_lieu" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+
+            <div class="extract-col-type">
+                <label for="loaiTaiLieu" class="extract-label text-slate-700">
+                    Loại giấy tờ / tài liệu
+                </label>
+                <select id="loaiTaiLieu" name="loai_tai_lieu"
+                    class="extract-box px-3.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-800 bg-white focus:outline-none focus:border-blue-600">
                     <option value="CCCD">Căn cước công dân (CCCD)</option>
                     <option value="SO_YEU_LY_LICH">Sơ yếu lý lịch</option>
                     <option value="BANG_CAP">Bằng cấp / Chứng chỉ</option>
@@ -44,15 +146,17 @@
                 </select>
             </div>
 
-            <div class="md:col-span-2">
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Chọn ảnh chụp (JPG, PNG) hoặc PDF (Tối đa 10MB)</label>
+            <div class="extract-col-file">
+                <label for="fileInput" class="extract-label text-slate-700">
+                    Chọn ảnh chụp (JPG, PNG) hoặc PDF (Tối đa 10MB)
+                </label>
                 <input type="file" name="tai_lieu" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.pdf" required
-                    class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-slate-50" />
+                    class="extract-box px-3 rounded-lg border border-slate-300 text-sm text-slate-700 bg-slate-50 cursor-pointer" />
             </div>
 
-            <div>
+            <div class="extract-col-btn">
                 <button type="submit" id="btnExtract"
-                    class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-blue-800 text-white text-sm font-bold cursor-pointer">
+                    class="extract-box px-5 rounded-lg bg-slate-900 hover:bg-blue-800 text-white text-sm font-bold cursor-pointer whitespace-nowrap transition-colors">
                     Đọc &amp; Trích xuất dữ liệu
                 </button>
             </div>

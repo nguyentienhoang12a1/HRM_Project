@@ -1,17 +1,17 @@
 <?php
 
 /**
- * Định tuyến phân hệ Quản lý Hồ sơ Nhân sự & Phê duyệt Hồ sơ.
+ * Định tuyến phân hệ Quản lý Hồ sơ Nhân sự, Phê duyệt Hồ sơ & Số hóa Tài liệu.
  *
  * Mọi tuyến đường đều được bảo vệ bởi chuỗi middleware xác thực phiên (`auth`),
- * kiểm tra trạng thái tài khoản (`permission.scope`), quyền chức năng (`CheckPermission`)
+ * kiểm tra trạng thái tài khoản / phạm vi (`permission.scope`), quyền chức năng (`CheckPermission`)
  * và phạm vi dữ liệu (`CheckScope`) theo đúng ma trận phân quyền RBAC.
  */
 
 use App\Http\Controllers\NhanSuController;
 use App\Http\Controllers\PheDuyetController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\SoHoaTaiLieuController;
+use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'permission.scope'])->group(function () {
     // NS-012 (+ NS-016 tìm kiếm, NS-017 lọc): Danh sách nhân viên
@@ -72,6 +72,10 @@ Route::middleware(['auth', 'permission.scope'])->group(function () {
         ->middleware(['CheckPermission:NS_019', 'CheckScope:NS_019'])
         ->name('nhan_su.history');
 
+    // Alias giữ tương thích tên route nhan_su.so-hoa nếu view/code đang gọi
+    Route::get('/nhan-su/so-hoa', [SoHoaTaiLieuController::class, 'index'])
+        ->name('nhan_su.so-hoa');
+
     // NS-018: Duyệt hồ sơ nhân viên mới & yêu cầu cập nhật (Chỉ Admin)
     Route::prefix('phe-duyet')
         ->name('phe_duyet.')
@@ -87,9 +91,12 @@ Route::middleware(['auth', 'permission.scope'])->group(function () {
             Route::post('/cap-nhat/{id}/tu-choi', [PheDuyetController::class, 'rejectUpdateRequest'])->name('cap_nhat.reject');
         });
 
-});
-Route::prefix('so-hoa-tai-lieu')->name('so_hoa.')->middleware(['auth'])->group(function () {
-    Route::get('/', [SoHoaTaiLieuController::class, 'index'])->name('index');
-    Route::post('/trich-xuat', [SoHoaTaiLieuController::class, 'extract'])->name('extract');
-    Route::post('/luu-ho-so', [SoHoaTaiLieuController::class, 'apply'])->name('apply');
+    // Số hóa tài liệu hồ sơ nhân sự
+    Route::prefix('so-hoa-tai-lieu')
+        ->name('so_hoa.')
+        ->group(function () {
+            Route::get('/', [SoHoaTaiLieuController::class, 'index'])->name('index');
+            Route::post('/trich-xuat', [SoHoaTaiLieuController::class, 'extract'])->name('extract');
+            Route::post('/luu-ho-so', [SoHoaTaiLieuController::class, 'apply'])->name('apply');
+        });
 });
