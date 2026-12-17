@@ -98,7 +98,8 @@ class NhanVienSeeder extends Seeder
             ],
         ];
 
-        $now = now();
+        $now = \Carbon\Carbon::now('Asia/Ho_Chi_Minh');
+        $ngayCanhBao = $now->copy()->addDays(15)->format('Y-m-d');
         $stt = 1;
 
         foreach ($nhom as $nhomIndex => $nhomData) {
@@ -138,7 +139,7 @@ class NhanVienSeeder extends Seeder
                     'ma_vi_tri_cong_viec' => $maViTri,
                     'so_di_dong' => '098' . str_pad($stt, 7, '0', STR_PAD_LEFT),
                     'ngay_vao_lam_viec' => $ngayVaoLam,
-                    'ngay_canh_bao' => null,
+                    'ngay_canh_bao' => $ngayCanhBao,
                     'trang_thai_nhan_vien' => 'Đang làm việc',
 
                     // Cá nhân và gia đình

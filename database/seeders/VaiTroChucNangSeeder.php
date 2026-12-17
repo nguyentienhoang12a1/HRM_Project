@@ -5,6 +5,9 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Seeder thiết lập ma trận phân quyền RBAC giữa Vai trò, Chức năng và Phạm vi dữ liệu.
+ */
 class VaiTroChucNangSeeder extends Seeder
 {
     public function run(): void

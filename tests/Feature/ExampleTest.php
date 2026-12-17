@@ -8,12 +8,11 @@ use Tests\TestCase;
 class ExampleTest extends TestCase
 {
     /**
-     * A basic test example.
+     * Kiểm tra tuyến đường gốc '/' chuyển hướng khách tới trang đăng nhập và trang đăng nhập phản hồi HTTP 200.
      */
     public function test_the_application_returns_a_successful_response(): void
     {
-        $response = $this->get('/');
-
-        $response->assertStatus(200);
+        $this->get('/')->assertRedirect(route('login'));
+        $this->get(route('login'))->assertStatus(200);
     }
 }

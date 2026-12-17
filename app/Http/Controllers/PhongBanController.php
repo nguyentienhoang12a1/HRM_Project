@@ -11,6 +11,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Controller quản lý Cơ cấu Phòng ban & Nhân sự trực thuộc đơn vị.
+ *
+ * Đảm nhiệm các luồng nghiệp vụ:
+ * - Tra cứu danh sách phòng ban, quy mô biên chế và tỷ trọng nhân sự
+ * - Xem chi tiết phòng ban & danh sách nhân sự thuộc từng phòng (giới hạn phạm vi đối với Trưởng phòng)
+ * - Bổ nhiệm Trưởng phòng, điều chuyển nhân sự giữa các phòng ban và hiển thị Sơ đồ cơ cấu tổ chức
+ */
 class PhongBanController extends Controller
 {
     /**

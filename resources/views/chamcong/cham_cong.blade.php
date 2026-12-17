@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -9,9 +10,12 @@
     <title>Máy Chấm Công FaceID</title>
     <!-- Nạp CSS riêng từ thư mục public/css nội bộ -->
     <link rel="stylesheet" href="/css/cham_cong.css">
-    <!-- Nạp thư viện AI trực tiếp từ máy chủ LAN -->
-    <script defer src="/js/face-api.min.js"></script>
+    <!-- Ưu tiên nạp face-api.min.js nội bộ; nếu không có file trên máy thì tự động tải từ CDN online -->
+    <script defer src="/js/face-api.min.js"
+        onerror="this.onerror=null; this.src='https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js';">
+    </script>
 </head>
+
 <body>
 
     <header>
@@ -52,7 +56,7 @@
         </div>
 
         <!-- Hiển thị thông báo lỗi nếu bị đá về từ trang quản trị do hết 5s -->
-        @if(session('error'))
+        @if (session('error'))
             <div id="session-alert" class="toast err">
                 <div class="toast-icon">!</div>
                 <div>
@@ -82,10 +86,12 @@
             </div>
 
             <div class="btn-grid">
-                <button type="button" id="btn-checkin" onclick="submitAttendance('in')" disabled class="btn-action btn-in">
+                <button type="button" id="btn-checkin" onclick="submitAttendance('in')" disabled
+                    class="btn-action btn-in">
                     📥 CHECK-IN (VÀO)
                 </button>
-                <button type="button" id="btn-checkout" onclick="submitAttendance('out')" disabled class="btn-action btn-out">
+                <button type="button" id="btn-checkout" onclick="submitAttendance('out')" disabled
+                    class="btn-action btn-out">
                     📤 CHECK-OUT (RA)
                 </button>
             </div>
@@ -126,19 +132,40 @@
                 now.toLocaleTimeString('vi-VN') + ' • ' + now.toLocaleDateString('vi-VN');
         }, 1000);
 
-        // Khởi tạo hệ thống: mở camera, nạp mô hình AI từ /models và kích hoạt vòng lặp quét mặt
+        // Nạp 3 mô hình AI từ đường dẫn chỉ định (cục bộ hoặc CDN online)
+        async function loadAiModels(baseUrl) {
+            await Promise.all([
+                faceapi.nets.tinyFaceDetector.loadFromUri(baseUrl),
+                faceapi.nets.faceLandmark68TinyNet.loadFromUri(baseUrl),
+                faceapi.nets.faceRecognitionNet.loadFromUri(baseUrl)
+            ]);
+        }
+
+        // Khởi tạo hệ thống: mở camera, ưu tiên nạp AI từ /models (thiếu thì tự tải CDN online)
         async function initApp() {
             try {
                 await startCamera();
+
+                if (typeof faceapi === 'undefined') {
+                    throw new Error('Không thể tải thư viện face-api.js');
+                }
+
                 aiBadge.textContent = '⏳ Đang nạp AI nhận diện...';
 
-                const MODEL_URL = '/models';
-                await Promise.all([
-                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-                    faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
-                    faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
-                    loadFaceDatabase()
-                ]);
+                const LOCAL_MODEL_URL = '/models';
+                const CDN_MODEL_URL = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights';
+
+                const dbPromise = loadFaceDatabase();
+
+                try {
+                    // Ưu tiên 1: Nạp mô hình từ thư mục /models nội bộ
+                    await Promise.all([loadAiModels(LOCAL_MODEL_URL), dbPromise]);
+                } catch (localErr) {
+                    // Ưu tiên 2: Nếu thiếu file trên máy thì tự động chuyển sang tải online từ GitHub CDN
+                    console.warn('Không tìm thấy model nội bộ, chuyển sang tải online:', localErr);
+                    aiBadge.textContent = '🌐 Đang tải mô hình AI online...';
+                    await Promise.all([loadAiModels(CDN_MODEL_URL), dbPromise]);
+                }
 
                 aiBadge.textContent = '✅ Sẵn sàng quét khuôn mặt';
                 aiBadge.className = 'ai-badge ok';
@@ -161,7 +188,11 @@
             for (const emp of data) {
                 let vec = emp.face_vector;
                 if (typeof vec === 'string') {
-                    try { vec = JSON.parse(vec); } catch (e) { continue; }
+                    try {
+                        vec = JSON.parse(vec);
+                    } catch (e) {
+                        continue;
+                    }
                 }
                 if (Array.isArray(vec) && vec.length === 128) {
                     labeledDescriptors.push(
@@ -186,7 +217,15 @@
                 throw new Error('Trình duyệt chặn Camera do chưa dùng HTTPS');
             }
             const stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
+                video: {
+                    facingMode: 'user',
+                    width: {
+                        ideal: 480
+                    },
+                    height: {
+                        ideal: 360
+                    }
+                },
                 audio: false
             });
             video.srcObject = stream;
@@ -204,7 +243,10 @@
             isProcessingScan = true;
 
             try {
-                const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 256, scoreThreshold: 0.35 });
+                const options = new faceapi.TinyFaceDetectorOptions({
+                    inputSize: 256,
+                    scoreThreshold: 0.35
+                });
                 const detection = await faceapi
                     .detectSingleFace(video, options)
                     .withFaceLandmarks(true)
@@ -216,7 +258,10 @@
 
                     if (bestMatch.label !== 'unknown') {
                         const [maNv, hoTen] = bestMatch.label.split('|');
-                        currentEmployee = { ma_nhan_vien: maNv, ho_ten: hoTen };
+                        currentEmployee = {
+                            ma_nhan_vien: maNv,
+                            ho_ten: hoTen
+                        };
 
                         detectedNameEl.textContent = hoTen;
                         detectedNameEl.className = 'info-name matched';
@@ -247,8 +292,7 @@
                         resetDetectedState('Đưa khuôn mặt vào khung hình...');
                     }
                 }
-            } catch (e) {
-            } finally {
+            } catch (e) {} finally {
                 isProcessingScan = false;
             }
         }
@@ -273,7 +317,9 @@
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     },
-                    body: JSON.stringify({ ma_nhan_vien: maNv })
+                    body: JSON.stringify({
+                        ma_nhan_vien: maNv
+                    })
                 });
                 const data = await res.json();
 
@@ -374,4 +420,5 @@
         window.addEventListener('DOMContentLoaded', initApp);
     </script>
 </body>
+
 </html>

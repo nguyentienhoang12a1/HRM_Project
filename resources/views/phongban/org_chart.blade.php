@@ -1,11 +1,11 @@
 @php
-    $isModalContent = request()->boolean('modal');
-    $isModalShell = !empty($asModal) && !$isModalContent;
+    $isModalShell = !empty($asModal);
+    $isModalContent = !empty($isInlineModal) || request()->boolean('modal');
 @endphp
 
 @if($isModalShell)
     {{-- ===================================================================== --}}
-    {{-- CHẾ ĐỘ 1: VỎ KHUNG MODAL + SCRIPT (Nhúng vào cuối phongban/index)     --}}
+    {{-- CHẾ ĐỘ 1: VỎ KHUNG MODAL + NỘI DUNG SƠ ĐỒ TRỰC TIẾP                   --}}
     {{-- ===================================================================== --}}
     <div id="orgChartModal"
         style="display: none; position: fixed; inset: 0; z-index: 999999; background-color: rgba(15, 23, 42, 0.6); backdrop-filter: blur(6px); align-items: center; justify-content: center; padding: 96px 24px 20px 312px;">
@@ -41,11 +41,17 @@
                 </div>
             </div>
 
-            <!-- Vùng hiển thị nội dung sơ đồ -->
+            <!-- Vùng hiển thị nội dung sơ đồ (Render trực tiếp, không qua AJAX) -->
             <div id="orgChartBody" style="flex: 1; overflow: auto; min-height: 280px; background-color: #f8fafc;">
-                <div style="padding: 72px 20px; text-align: center; font-size: 13.5px; font-weight: 600; color: #64748b;">
-                    Đang tải dữ liệu sơ đồ tổ chức...
-                </div>
+                @include('phongban.org_chart', [
+                    'asModal' => false,
+                    'isInlineModal' => true,
+                    'donVis' => $donVis,
+                    'banGiamDoc' => $banGiamDoc,
+                    'tongDonVi' => $tongDonVi ?? $donVis->count(),
+                    'tongPhongBan' => $tongPhongBan ?? \App\Models\PhongBan::count(),
+                    'tongNhanSu' => $tongNhanSu ?? \App\Models\NhanVien::count(),
+                ])
             </div>
 
             <!-- Chân khung -->
@@ -70,11 +76,9 @@
     </div>
 
     <script>
-        let orgChartLoaded = false;
-
-        async function openOrgChartModal() {
+        function openOrgChartModal() {
             const modal = document.getElementById('orgChartModal');
-            const body = document.getElementById('orgChartBody');
+            if (!modal) return;
 
             if (modal.parentElement !== document.body) {
                 document.body.appendChild(modal);
@@ -83,23 +87,11 @@
             modal.style.paddingLeft = window.innerWidth >= 1024 ? '312px' : '16px';
             modal.style.display = 'flex';
             document.body.style.overflow = 'hidden';
-
-            if (!orgChartLoaded) {
-                try {
-                    const res = await fetch("{{ route('phong_ban.org_chart') }}?modal=1", {
-                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                    });
-                    const html = await res.text();
-                    body.innerHTML = html;
-                    orgChartLoaded = true;
-                } catch (e) {
-                    body.innerHTML = '<div style="padding: 64px 20px; text-align: center; font-size: 14px; font-weight: 700; color: #e11d48;">Không thể tải sơ đồ cơ cấu tổ chức.</div>';
-                }
-            }
         }
 
         function closeOrgChartModal() {
             const modal = document.getElementById('orgChartModal');
+            if (!modal) return;
             modal.style.display = 'none';
             document.body.style.overflow = '';
         }
@@ -107,7 +99,7 @@
         function filterTree(q) {
             const kw = q.toLowerCase().trim();
             document.querySelectorAll('#orgChartBody .tree-node, .tree-node').forEach(el => {
-                const match = !kw || el.dataset.key.includes(kw);
+                const match = !kw || (el.dataset.key || '').includes(kw);
                 el.style.opacity = match ? '1' : '0.22';
                 el.style.transform = (kw && match) ? 'translateY(-3px)' : 'none';
             });
@@ -124,7 +116,7 @@
 
 @else
     {{-- ===================================================================== --}}
-    {{-- CHẾ ĐỘ 2: NỘI DUNG SƠ ĐỒ CÂY (Cho cả AJAX Modal lẫn trang độc lập)    --}}
+    {{-- CHẾ ĐỘ 2: NỘI DUNG SƠ ĐỒ CÂY (Cho cả Modal lẫn trang độc lập)         --}}
     {{-- ===================================================================== --}}
     @if(!$isModalContent)
         @extends('layout.app')
@@ -286,7 +278,7 @@
             function filterTree(q) {
                 const kw = q.toLowerCase().trim();
                 document.querySelectorAll('.tree-node').forEach(el => {
-                    const match = !kw || el.dataset.key.includes(kw);
+                    const match = !kw || (el.dataset.key || '').includes(kw);
                     el.style.opacity = match ? '1' : '0.25';
                     el.style.outline = (kw && match) ? '2px solid #2563eb' : 'none';
                 });

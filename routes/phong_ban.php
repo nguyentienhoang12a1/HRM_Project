@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Định tuyến phân hệ Quản lý Phòng ban & Sơ đồ Cơ cấu Tổ chức.
+ *
+ * Kiểm soát chặt chẽ quyền truy cập theo vai trò và phạm vi dữ liệu
+ * (Toàn công ty đối với HR/Giám đốc, theo Phòng ban trực thuộc đối với Trưởng phòng).
+ */
+
 use App\Http\Controllers\PhongBanController;
 use Illuminate\Support\Facades\Route;
 

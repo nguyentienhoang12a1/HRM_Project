@@ -5,6 +5,9 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Seeder khởi tạo danh mục Đơn vị thành viên trực thuộc doanh nghiệp.
+ */
 class DonViSeeder extends Seeder
 {
     public function run(): void

@@ -1,43 +1,55 @@
+{{--
+    Màn hình xem lại hồ sơ nhân viên mới trước khi gửi Quản trị viên phê duyệt.
+--}}
 @extends('layout.app')
 
+@push('styles')
+    @vite('resources/css/pages/index_show.css')
+@endpush
+
 @section('content')
-<div class="max-w-[1100px] mx-auto p-space-lg space-y-6">
+<div class="max-w-[1200px] mx-auto p-space-lg space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-            <span class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold">Bước xem lại trước khi gửi duyệt</span>
-            <h1 class="text-2xl font-bold text-on-surface mt-2">Xem lại hồ sơ nhân viên mới</h1>
-            <p class="text-sm text-outline">Kiểm tra toàn bộ thông tin đã nhập, tuổi/thâm niên tự động tính và tài khoản đăng nhập sẽ được cấp.</p>
+            <span class="px-2.5 py-1 rounded-full bg-secondary-fixed text-primary text-label-sm font-bold">
+                Bước kiểm tra hồ sơ trước khi gửi phê duyệt
+            </span>
+            <h1 class="text-headline-lg font-headline-lg text-on-surface mt-2">Xem lại hồ sơ nhân viên mới</h1>
+            <p class="text-body-sm text-outline">
+                Vui lòng kiểm tra toàn bộ thông tin đã nhập cùng các trường tự động tính toán trước khi xác nhận gửi duyệt.
+            </p>
         </div>
-        <a href="javascript:history.back()" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-            &larr; Quay lại chỉnh sửa
+        <a href="javascript:history.back()"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-title-sm font-title-sm text-on-surface hover:bg-surface-container-low">
+            <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+            <span>Quay lại chỉnh sửa</span>
         </a>
     </div>
 
-    <!-- Thông tin tự động sinh -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <div class="text-xs font-semibold text-blue-700">Mã nhân viên</div>
-            <div class="text-lg font-extrabold text-blue-900 mt-1">{{ $validated['ma_nhan_vien'] }}</div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-surface-container-lowest border border-outline-variant/30 rounded-xl p-4 shadow-xs">
+            <div class="text-label-sm font-semibold text-outline">Mã nhân viên hệ thống</div>
+            <div class="text-headline-sm font-extrabold text-primary mt-1 font-data-mono">{{ $validated['ma_nhan_vien'] }}</div>
         </div>
-        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-            <div class="text-xs font-semibold text-emerald-700">Tài khoản đăng nhập dự kiến</div>
-            <div class="text-sm font-extrabold text-emerald-900 mt-1">{{ $taiKhoanPreview }}</div>
+        <div class="bg-surface-container-lowest border border-outline-variant/30 rounded-xl p-4 shadow-xs">
+            <div class="text-label-sm font-semibold text-outline">Tài khoản đăng nhập dự kiến</div>
+            <div class="text-title-sm font-bold text-emerald-700 mt-1.5 font-data-mono">{{ $taiKhoanPreview }}</div>
         </div>
-        <div class="bg-white border border-slate-200 rounded-xl p-4">
-            <div class="text-xs font-semibold text-slate-500">Tuổi (tự động)</div>
-            <div class="text-lg font-bold text-slate-800 mt-1">{{ $tuoi ?? '—' }} tuổi</div>
+        <div class="bg-surface-container-lowest border border-outline-variant/30 rounded-xl p-4 shadow-xs">
+            <div class="text-label-sm font-semibold text-outline">Tuổi (Tự động tính)</div>
+            <div class="text-headline-sm font-bold text-on-surface mt-1">{{ $tuoi ?? '—' }} tuổi</div>
         </div>
-        <div class="bg-white border border-slate-200 rounded-xl p-4">
-            <div class="text-xs font-semibold text-slate-500">Thâm niên (tự động)</div>
-            <div class="text-lg font-bold text-slate-800 mt-1">{{ $thamNien['text'] }}</div>
+        <div class="bg-surface-container-lowest border border-outline-variant/30 rounded-xl p-4 shadow-xs">
+            <div class="text-label-sm font-semibold text-outline">Thâm niên (Tự động tính)</div>
+            <div class="text-headline-sm font-bold text-on-surface mt-1">{{ $thamNien['text'] }}</div>
         </div>
     </div>
 
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 font-bold text-slate-800 text-sm">
-            Chi tiết toàn bộ dữ liệu hồ sơ
+    <div class="bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-xs overflow-hidden">
+        <div class="px-5 py-3.5 bg-surface border-b border-outline-variant/20 font-bold text-on-surface text-title-md">
+            Chi tiết toàn bộ dữ liệu hồ sơ đã khai báo
         </div>
-        <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+        <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2.5 text-body-md">
             @foreach($validated as $key => $value)
                 @php
                     $display = match(true) {
@@ -53,9 +65,9 @@
                         default => ($value === null || $value === '') ? '—' : $value,
                     };
                 @endphp
-                <div class="flex justify-between gap-4 py-1.5 border-b border-slate-100">
-                    <span class="text-slate-500 font-medium">{{ $fieldLabels[$key] ?? $key }}</span>
-                    <span class="font-semibold text-slate-800 text-right">{{ $display }}</span>
+                <div class="flex justify-between gap-4 py-1.5 border-b border-outline-variant/15">
+                    <span class="text-outline font-medium">{{ $fieldLabels[$key] ?? $key }}</span>
+                    <span class="font-semibold text-on-surface text-right">{{ $display }}</span>
                 </div>
             @endforeach
         </div>
@@ -64,12 +76,14 @@
     <form action="{{ route('nhan_su.store') }}" method="POST" class="flex items-center justify-end gap-3">
         @csrf
         <input type="hidden" name="from_review" value="1">
-        <a href="javascript:history.back()" class="px-5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+        <a href="javascript:history.back()"
+            class="px-5 py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-title-sm font-semibold text-on-surface hover:bg-surface-container">
             Quay lại chỉnh sửa
         </a>
-        <button type="submit" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm cursor-pointer">
+        <button type="submit"
+            class="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-title-sm font-bold shadow-sm cursor-pointer">
             <span class="material-symbols-outlined text-[19px]">send</span>
-            <span>Xác nhận gửi Admin phê duyệt</span>
+            <span>Xác nhận gửi phê duyệt</span>
         </button>
     </form>
 </div>

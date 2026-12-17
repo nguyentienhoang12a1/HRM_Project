@@ -1,6 +1,14 @@
 @extends('layout.app')
 
 @section('content')
+                @php
+                    $nowVn = $vnNow ?? \Carbon\Carbon::now('Asia/Ho_Chi_Minh');
+                    $prevQuarterLabel = $nowVn->quarter > 1 ? ('Q' . ($nowVn->quarter - 1)) : ('Q4/' . ($nowVn->year - 1));
+                    $ceoName = $authEmployee->ho_va_ten ?? session('ho_va_ten') ?? 'Đặng Quốc Hưng';
+                    $docHrd = 'DOC-' . $nowVn->year . '-HRD-089';
+                    $docCb = 'DOC-' . $nowVn->year . '-C&B-014';
+                    $docAdm = 'DOC-' . $nowVn->year . '-ADM-042';
+                @endphp
                 <div class="max-w-[1440px] mx-auto p-space-lg">
                 <div class="flex flex-col w-full gap-space-lg">
                     <!-- Executive Top Cockpit Briefing -->
@@ -30,15 +38,15 @@
                                         <span
                                             class="px-2 py-0.5 rounded font-label-sm text-label-sm uppercase bg-secondary-container/20 text-secondary-fixed tracking-wider font-semibold">C-Suite
                                             Portal</span>
-                                        <span class="font-body-sm text-body-sm text-primary-fixed-dim">Q3 · Năm tài
-                                            chính 2024</span>
+                                        <span class="font-body-sm text-body-sm text-primary-fixed-dim">Q{{ $nowVn->quarter }} · Năm tài
+                                            chính {{ $nowVn->year }}</span>
                                     </div>
                                     <h1
                                         class="font-headline-lg text-headline-lg text-on-primary tracking-tight mt-0.5">
                                         Bảng Điều Khiển Chiến Lược Tổng Giám Đốc</h1>
                                     <p class="font-body-sm text-body-sm text-primary-fixed">Kính chào Tổng Giám đốc
-                                        <strong class="text-surface-bright font-semibold">Đặng Quốc Hưng</strong>. Dữ
-                                        liệu thời gian thực đồng bộ lúc 09:30 AM.</p>
+                                        <strong class="text-surface-bright font-semibold">{{ $ceoName }}</strong>. Dữ
+                                        liệu thời gian thực đồng bộ lúc {{ $nowVn->format('H:i') }} ngày {{ $nowVn->format('d/m/Y') }} (GMT+7).</p>
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-space-sm">
@@ -89,7 +97,7 @@
                             </div>
                             <div class="mt-space-md">
                                 <div class="flex items-center justify-between text-body-sm font-body-sm mb-1.5">
-                                    <span class="text-on-surface-variant">Ngân sách Q3 (Trần 3.67 tỷ)</span>
+                                    <span class="text-on-surface-variant">Ngân sách Q{{ $nowVn->quarter }}/{{ $nowVn->year }} (Trần 3.67 tỷ)</span>
                                     <span class="font-semibold text-secondary">94.0%</span>
                                 </div>
                                 <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
@@ -101,7 +109,7 @@
                                         triệu</span>
                                     <span class="flex items-center gap-0.5 text-secondary font-medium">
                                         <span class="material-symbols-outlined text-[14px]">trending_up</span> -1.8% vs
-                                        Q2
+                                        {{ $prevQuarterLabel }}
                                     </span>
                                 </div>
                             </div>
@@ -359,10 +367,10 @@
                                 <div class="flex items-center justify-between">
                                     <span
                                         class="font-label-sm text-label-sm uppercase text-outline tracking-wider font-semibold">Mục
-                                        Tiêu Chiến Lược 2024</span>
+                                        Tiêu Chiến Lược {{ $nowVn->year }}</span>
                                     <span
                                         class="px-2 py-0.5 rounded-full bg-secondary-fixed font-label-sm text-label-sm text-on-secondary-fixed font-bold">Năm
-                                        FY24</span>
+                                        {{ $nowVn->year }}</span>
                                 </div>
                                 <h3 class="font-headline-md text-headline-md text-primary mt-1">Tiến Độ OKR Tập Đoàn
                                 </h3>
@@ -405,7 +413,7 @@
                                 <div class="flex items-center justify-between text-body-sm font-body-sm">
                                     <span class="text-on-surface-variant flex items-center gap-1.5">
                                         <span class="w-2 h-2 rounded-full bg-outline-variant"></span>OKR3: Doanh thu
-                                        ARR Q3
+                                        ARR Q{{ $nowVn->quarter }}
                                     </span>
                                     <span class="font-bold text-on-surface">80.0%</span>
                                 </div>
@@ -469,7 +477,7 @@
                                                         class="font-body-md-bold text-body-md-bold text-on-surface">Bổ
                                                         nhiệm Phó Trưởng phòng Kinh doanh</span>
                                                     <span
-                                                        class="font-body-sm text-body-sm text-outline">DOC-2024-HRD-089</span>
+                                                        class="font-body-sm text-body-sm text-outline">{{ $docHrd }}</span>
                                                 </div>
                                             </div>
                                         </td>
@@ -503,7 +511,7 @@
                                                 </button>
                                                 <button
                                                     class="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md transition-all shadow-sm flex items-center gap-1.5 active:scale-95"
-                                                    onclick="approveDocument('DOC-2024-HRD-089')">
+                                                    onclick="approveDocument('{{ $docHrd }}')">
                                                     <span
                                                         class="material-symbols-outlined text-[16px]">fingerprint</span>
                                                     <span>Xem &amp; Ký số Token</span>
@@ -522,9 +530,9 @@
                                                 <div class="flex flex-col">
                                                     <span
                                                         class="font-body-md-bold text-body-md-bold text-on-surface">Điều
-                                                        chỉnh khung lương định kỳ năm 2025</span>
+                                                        chỉnh khung lương định kỳ năm {{ $nowVn->year + 1 }}</span>
                                                     <span
-                                                        class="font-body-sm text-body-sm text-outline">DOC-2024-C&amp;B-014</span>
+                                                        class="font-body-sm text-body-sm text-outline">{{ $docCb }}</span>
                                                 </div>
                                             </div>
                                         </td>
@@ -545,7 +553,7 @@
                                             </p>
                                         </td>
                                         <td class="py-space-md px-space-md">
-                                            <span class="font-label-sm text-label-sm text-outline">28/09/2024</span>
+                                            <span class="font-label-sm text-label-sm text-outline">{{ $nowVn->copy()->addDays(3)->format('d/m/Y') }}</span>
                                         </td>
                                         <td class="py-space-md px-space-md text-right">
                                             <div class="flex items-center justify-end gap-space-xs">
@@ -555,7 +563,7 @@
                                                 </button>
                                                 <button
                                                     class="px-4 py-1.5 rounded-lg bg-secondary hover:bg-on-secondary-container text-on-secondary font-label-md text-label-md transition-all shadow-sm flex items-center gap-1.5 active:scale-95"
-                                                    onclick="approveDocument('DOC-2024-C&amp;B-014')">
+                                                    onclick="approveDocument('{{ $docCb }}')">
                                                     <span
                                                         class="material-symbols-outlined text-[16px]">edit_document</span>
                                                     <span>Xem &amp; Phê duyệt</span>
@@ -576,7 +584,7 @@
                                                         class="font-body-md-bold text-body-md-bold text-on-surface">Ngân
                                                         sách Team building &amp; Hội nghị tại Phú Quốc</span>
                                                     <span
-                                                        class="font-body-sm text-body-sm text-outline">DOC-2024-ADM-042</span>
+                                                        class="font-body-sm text-body-sm text-outline">{{ $docAdm }}</span>
                                                 </div>
                                             </div>
                                         </td>
@@ -596,7 +604,7 @@
                                             </p>
                                         </td>
                                         <td class="py-space-md px-space-md">
-                                            <span class="font-label-sm text-label-sm text-outline">30/09/2024</span>
+                                            <span class="font-label-sm text-label-sm text-outline">{{ $nowVn->copy()->endOfMonth()->format('d/m/Y') }}</span>
                                         </td>
                                         <td class="py-space-md px-space-md text-right">
                                             <div class="flex items-center justify-end gap-space-xs">
@@ -606,7 +614,7 @@
                                                 </button>
                                                 <button
                                                     class="px-4 py-1.5 rounded-lg bg-tertiary-container hover:bg-tertiary text-on-primary font-label-md text-label-md transition-all shadow-sm flex items-center gap-1.5 active:scale-95"
-                                                    onclick="approveDocument('DOC-2024-ADM-042')">
+                                                    onclick="approveDocument('{{ $docAdm }}')">
                                                     <span
                                                         class="material-symbols-outlined text-[16px]">price_check</span>
                                                     <span>Phê duyệt ngân sách</span>
@@ -656,7 +664,7 @@
                                         Chuẩn</span>
                                     <span
                                         class="px-2 py-0.5 rounded-full bg-surface-container font-label-sm text-label-sm text-secondary font-bold">Hoàn
-                                        tất T8</span>
+                                        tất T{{ $nowVn->format('m/Y') }}</span>
                                 </div>
                                 <h4 class="font-body-md-bold text-body-md-bold text-on-surface mt-0.5">Bảo Hiểm Xã Hội
                                     &amp; Thuế TNCN</h4>

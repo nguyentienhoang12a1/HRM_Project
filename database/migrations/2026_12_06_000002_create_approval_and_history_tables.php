@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Migration khởi tạo các bảng phục vụ quy trình kiểm soát phê duyệt 2 bước và lưu vết lịch sử:
+ * - `HoSoChoPheDuyet`: Hồ sơ nhân viên mới chờ Quản trị viên phê duyệt
+ * - `YeuCauCapNhatNhanVien`: Yêu cầu chỉnh sửa hồ sơ nhân sự chờ phê duyệt
+ * - `LichSuThayDoiNhanVien`: Nhật ký lịch sử công tác và biến động hồ sơ nhân sự
+ */
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;

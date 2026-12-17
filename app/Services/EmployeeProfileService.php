@@ -21,6 +21,16 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Dịch vụ nghiệp vụ trung tâm xử lý vòng đời Hồ sơ Nhân sự & Quy trình Phê duyệt 2 bước.
+ *
+ * Bao gồm:
+ * - Tự động sinh số thứ tự (STT), Mã nhân viên định dạng `VNPTxxxx` và Tên tài khoản đăng nhập không trùng
+ * - Kiểm tra tính hợp lệ (Validation) 8 nhóm dữ liệu hồ sơ, phân cấp Đơn vị -> Phòng ban -> Bộ phận và Địa giới hành chính
+ * - Tính toán tự động Tuổi và Thâm niên công tác
+ * - Trích xuất bảng đối chiếu thay đổi (Diff) giữa hồ sơ hiện tại và yêu cầu cập nhật
+ * - Xử lý giao dịch (DB Transaction) khi Quản trị viên phê duyệt hoặc từ chối hồ sơ mới / yêu cầu chỉnh sửa
+ */
 class EmployeeProfileService
 {
     public function __construct(
@@ -28,6 +38,12 @@ class EmployeeProfileService
         private readonly NotificationService $notificationService
     ) {}
 
+    /**
+     * Sinh tự động STT tiếp theo và Mã nhân viên chuẩn `VNPT` + 4 chữ số không trùng lặp
+     * trên cả bảng nhân viên chính thức lẫn hàng đợi hồ sơ chờ phê duyệt.
+     *
+     * @return array{stt: int, ma_nhan_vien: string}
+     */
     public function generateNextIdentifiers(): array
     {
         $maxNvStt = (int) (NhanVien::max('stt') ?? 0);
@@ -49,6 +65,14 @@ class EmployeeProfileService
         ];
     }
 
+    /**
+     * Sinh tên tài khoản đăng nhập chuẩn viết liền không dấu từ họ tên (ví dụ: Nguyễn Văn An -> annv),
+     * tự động gắn hậu tố số nếu phát hiện trùng lặp trong bảng TaiKhoan hoặc NhanVien.
+     *
+     * @param  string  $hoVaTen
+     * @param  string  $maNhanVien
+     * @return string
+     */
     public function generateLoginUsername(string $hoVaTen, string $maNhanVien): string
     {
         $ascii = Str::lower(Str::ascii(trim($hoVaTen)));
@@ -145,6 +169,11 @@ class EmployeeProfileService
         $nameRegex = '/^[\p{L}\s.\'-]+$/u';
         $phoneRegex = '/^(0|\+84)[0-9]{8,10}$/';
 
+        $emailRules = ['required', 'email', 'max:100'];
+        if (!$isUpdate || trim((string) ($input['email'] ?? '')) !== trim((string) $existingNhanVien->email)) {
+            $emailRules[] = Rule::unique('NhanVien', 'email')->ignore($ignoreMaNV, 'ma_nhan_vien');
+        }
+
         $rules = [
             // Nhóm 1: Mục hiển thị cơ bản
             'stt' => $isUpdate
@@ -191,12 +220,7 @@ class EmployeeProfileService
             'noi_o_phuong_xa' => ['nullable', 'string', 'max:150'],
             'noi_o_dia_chi' => ['nullable', 'string', 'max:500'],
             'so_dien_thoai_co_quan' => ['nullable', 'string', 'max:20', "regex:{$phoneRegex}"],
-            'email' => [
-                'required',
-                'email',
-                'max:100',
-                Rule::unique('NhanVien', 'email')->ignore($ignoreMaNV, 'ma_nhan_vien'),
-            ],
+            'email' => $emailRules,
             'lien_he_khan_1_ten' => ['nullable', 'string', 'max:255'],
             'lien_he_khan_1_dien_thoai' => ['nullable', 'string', 'max:20', "regex:{$phoneRegex}"],
             'lien_he_khan_1_quan_he' => ['nullable', 'string', 'max:100'],

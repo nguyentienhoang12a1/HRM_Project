@@ -5,6 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Model Đơn vị thành viên / Khối trực thuộc doanh nghiệp (cấp cha của Phòng ban).
+ */
 class DonVi extends Model
 {
     protected $table = 'DonVi';
@@ -27,11 +30,17 @@ class DonVi extends Model
         ];
     }
 
+    /**
+     * Danh sách các phòng ban trực thuộc đơn vị.
+     */
     public function phongBans(): HasMany
     {
         return $this->hasMany(PhongBan::class, 'ma_don_vi', 'ma_don_vi');
     }
 
+    /**
+     * Danh sách nhân sự thuộc biên chế đơn vị.
+     */
     public function nhanViens(): HasMany
     {
         return $this->hasMany(NhanVien::class, 'ma_don_vi', 'ma_don_vi');

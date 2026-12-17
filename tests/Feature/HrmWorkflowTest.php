@@ -15,6 +15,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
+/**
+ * Bộ kiểm thử tích hợp (Feature Test) xác minh toàn bộ ma trận phân quyền RBAC,
+ * quy trình thêm mới/cập nhật nhân sự có phê duyệt 2 bước và quản trị phòng ban.
+ */
 class HrmWorkflowTest extends TestCase
 {
     use RefreshDatabase;
@@ -272,7 +276,7 @@ class HrmWorkflowTest extends TestCase
             'ma_vi_tri_cong_viec' => $target->ma_vi_tri_cong_viec,
             'so_di_dong' => $target->so_di_dong,
             'ngay_vao_lam_viec' => $target->ngay_vao_lam_viec->format('Y-m-d'),
-            'ngay_canh_bao' => '2026-12-31',
+            'ngay_canh_bao' => $target->ngay_canh_bao ? $target->ngay_canh_bao->format('Y-m-d') : '2026-12-31',
             'trang_thai_nhan_vien' => $target->trang_thai_nhan_vien,
             'ho' => $target->ho,
             'ten' => $target->ten,
@@ -282,13 +286,25 @@ class HrmWorkflowTest extends TestCase
             'tinh_trang_hon_nhan' => $target->tinh_trang_hon_nhan,
             'ma_dan_toc' => $target->ma_dan_toc,
             'ma_ton_giao' => $target->ma_ton_giao,
+            'la_dang_vien' => $target->la_dang_vien ? '1' : '0',
+            'la_doan_vien' => $target->la_doan_vien ? '1' : '0',
+            'da_tham_gia_quan_doi' => $target->da_tham_gia_quan_doi ? '1' : '0',
+            'la_thuong_binh' => $target->la_thuong_binh ? '1' : '0',
+            'gia_dinh_liet_sy' => $target->gia_dinh_liet_sy ? '1' : '0',
+            'thanh_phan_gia_dinh' => $target->thanh_phan_gia_dinh,
+            'thanh_phan_ban_than' => $target->thanh_phan_ban_than,
             'hktt_tinh_tp' => $target->hktt_tinh_tp,
             'hktt_phuong_xa' => $target->hktt_phuong_xa,
             'hktt_dia_chi' => $target->hktt_dia_chi,
             'noi_o_tinh_tp' => $target->noi_o_tinh_tp,
             'noi_o_phuong_xa' => $target->noi_o_phuong_xa,
             'noi_o_dia_chi' => $target->noi_o_dia_chi,
+            'so_dien_thoai_co_quan' => $target->so_dien_thoai_co_quan,
             'email' => 'unique.vnpt0005@vnpt.vn',
+            'lien_he_khan_1_ten' => $target->lien_he_khan_1_ten,
+            'lien_he_khan_1_dien_thoai' => $target->lien_he_khan_1_dien_thoai,
+            'lien_he_khan_1_quan_he' => $target->lien_he_khan_1_quan_he,
+            'lien_he_khan_1_dia_chi' => $target->lien_he_khan_1_dia_chi,
             'so_cccd' => $target->so_cccd,
             'ngay_cap_cccd' => $target->ngay_cap_cccd->format('Y-m-d'),
             'noi_cap_cccd' => $target->noi_cap_cccd,
@@ -296,21 +312,28 @@ class HrmWorkflowTest extends TestCase
             'ma_loai_lao_dong' => $target->ma_loai_lao_dong,
             'ngay_vao_cong_ty' => $target->ngay_vao_cong_ty->format('Y-m-d'),
             'ngay_vao_chinh_thuc' => $target->ngay_vao_chinh_thuc->format('Y-m-d'),
+            'ngay_thoi_viec' => $target->ngay_thoi_viec ? $target->ngay_thoi_viec->format('Y-m-d') : '',
             'ma_trinh_do_van_hoa' => $target->ma_trinh_do_van_hoa,
             'bang_cap' => $target->bang_cap,
             'chuyen_nganh' => $target->chuyen_nganh,
+            'truong_tot_nghiep' => $target->truong_tot_nghiep,
+            'hinh_thuc_dao_tao' => $target->hinh_thuc_dao_tao,
             'so_tai_khoan_ngan_hang' => $target->so_tai_khoan_ngan_hang,
             'chu_tai_khoan' => $target->chu_tai_khoan,
             'ma_ngan_hang' => $target->ma_ngan_hang,
             'ma_so_thue' => $target->ma_so_thue,
             'so_so_lao_dong' => $target->so_so_lao_dong,
             'ngay_cap_so_lao_dong' => $target->ngay_cap_so_lao_dong->format('Y-m-d'),
-            'tham_gia_bhxh' => '1',
+            'noi_cap_so_lao_dong' => $target->noi_cap_so_lao_dong,
+            'tham_gia_bhxh' => $target->tham_gia_bhxh ? '1' : '0',
             'ngay_tham_gia_bhxh' => $target->ngay_tham_gia_bhxh->format('Y-m-d'),
-            'tham_gia_bhtn' => '1',
+            'tham_gia_bhtn' => $target->tham_gia_bhtn ? '1' : '0',
             'ngay_tham_gia_bhtn' => $target->ngay_tham_gia_bhtn->format('Y-m-d'),
-            'tham_gia_bhyt' => '1',
+            'tham_gia_bhyt' => $target->tham_gia_bhyt ? '1' : '0',
             'ngay_tham_gia_bhyt' => $target->ngay_tham_gia_bhyt->format('Y-m-d'),
+            'chieu_cao' => (string) $target->chieu_cao,
+            'can_nang' => (string) $target->can_nang,
+            'thong_tin_khac' => $target->thong_tin_khac,
         ];
 
         // E6: Tampering locked field ma_nhan_vien fails
@@ -320,10 +343,10 @@ class HrmWorkflowTest extends TestCase
             ->post(route('nhan_su.review_update', 'VNPT0005'), $tampered)
             ->assertSessionHasErrors('ma_nhan_vien');
 
-        // E7: No changes fails (when keeping original email)
+        // E7: Không có thay đổi nào so với hồ sơ gốc thì hệ thống từ chối tạo yêu cầu cập nhật
         $noChange = $baseUpdate;
         $noChange['email'] = $target->email;
-        $noChange['ngay_canh_bao'] = '';
+        $noChange['ngay_canh_bao'] = $target->ngay_canh_bao ? $target->ngay_canh_bao->format('Y-m-d') : '';
         $this->actingAs($hr)
             ->post(route('nhan_su.review_update', 'VNPT0005'), $noChange)
             ->assertSessionHasErrors('no_change_error');

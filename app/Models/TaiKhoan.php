@@ -7,8 +7,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Http\Request;
 use Illuminate\Notifications\Notifiable;
 
+/**
+ * Model Tài khoản đăng nhập hệ thống (`TaiKhoan`).
+ * Hỗ trợ xác thực mật khẩu băm, mã OTP 2 lớp, ghi nhớ đăng nhập (`remember_token`) và phân quyền RBAC.
+ */
 class TaiKhoan extends Authenticatable
 {
     use HasFactory, Notifiable;
@@ -25,10 +30,12 @@ class TaiKhoan extends Authenticatable
         'mat_khau',
         'ma_nhan_vien',
         'trang_thai',
+        'remember_token',
     ];
 
     protected $hidden = [
         'mat_khau',
+        'remember_token',
     ];
 
     public function getAuthPasswordName(): string
@@ -154,5 +161,51 @@ class TaiKhoan extends Authenticatable
             'manager' => 'department',
             default => 'personal',
         };
+    }
+
+    /**
+     * Đồng bộ đầy đủ thông tin định danh, vai trò, quyền chức năng và phạm vi dữ liệu vào Session.
+     * Đảm bảo hoạt động nhất quán cả khi đăng nhập qua OTP lẫn khi khôi phục phiên qua Cookie Ghi nhớ đăng nhập.
+     *
+     * @param  Request  $request
+     * @return void
+     */
+    public function hydrateSessionContext(Request $request): void
+    {
+        $this->loadMissing(['vaiTros.chucNangs', 'nhanVien']);
+
+        $roleKeys = $this->vaiTros
+            ->pluck('ma_vai_tro')
+            ->values()
+            ->toArray();
+
+        $userPermissions = $this->vaiTros
+            ->flatMap(fn ($vaiTro) => $vaiTro->chucNangs)
+            ->filter(fn ($chucNang) => (bool) ($chucNang->pivot->duoc_thuc_hien ?? false))
+            ->pluck('ma_chuc_nang')
+            ->unique()
+            ->values()
+            ->toArray();
+
+        $userScope = $this->vaiTros
+            ->flatMap(fn ($vaiTro) => $vaiTro->chucNangs)
+            ->filter(fn ($chucNang) => (bool) ($chucNang->pivot->duoc_thuc_hien ?? false))
+            ->map(fn ($chucNang) => [
+                'ma_chuc_nang' => $chucNang->ma_chuc_nang,
+                'ma_pham_vi' => $chucNang->pivot->ma_pham_vi,
+            ])
+            ->values()
+            ->toArray();
+
+        $request->session()->put([
+            'tai_khoan_id' => $this->id,
+            'ten_tai_khoan' => $this->ten_tai_khoan,
+            'ma_nhan_vien' => $this->ma_nhan_vien,
+            'ho_va_ten' => optional($this->nhanVien)->ho_va_ten,
+            'user_roles' => $roleKeys,
+            'user_permissions' => $userPermissions,
+            'user_scope' => $userScope,
+            'last_activity_timestamp' => now('Asia/Ho_Chi_Minh')->timestamp,
+        ]);
     }
 }
