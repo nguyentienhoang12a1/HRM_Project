@@ -1,3 +1,6 @@
+{{--
+    Giao diện Danh sách Nhân viên trực thuộc Phòng ban & Điều chuyển / Bổ nhiệm Trưởng phòng.
+--}}
 @extends('layout.app')
 
 @push('styles')
@@ -99,7 +102,7 @@
                     <div style="display: flex; flex-direction: column; gap: 3px;">
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                             <span style="padding: 2px 10px; border-radius: 999px; background-color: #dbeafe; color: #1e40af; font-size: 11px; font-weight: 800;">
-                                USE CASE NS-023
+                                NHÂN SỰ ĐƠN VỊ
                             </span>
                             <span class="font-mono" style="font-size: 12px; font-weight: 700; color: #475569; background-color: #f1f5f9; padding: 2px 8px; border-radius: 6px;">
                                 {{ $phongBan->ma_phong_ban }}
@@ -380,9 +383,9 @@
                                 <tr>
                                     <td colspan="7" style="padding: 36px 20px; text-align: center; color: #64748b; font-size: 14px;">
                                         @if(($thongKe['tong'] ?? 0) === 0)
-                                            Phòng ban hiện chưa có nhân viên (E2).
+                                            Phòng ban hiện chưa có nhân viên.
                                         @else
-                                            Không có nhân viên phù hợp với điều kiện tìm kiếm (E3).
+                                            Không có nhân viên phù hợp với điều kiện tìm kiếm.
                                         @endif
                                     </td>
                                 </tr>
@@ -596,14 +599,7 @@
             }
         }
 
-        function filterAvailableStaff() {
-            const kw = (document.getElementById('searchAvailableStaffInput')?.value || '').toLowerCase().trim();
-            document.querySelectorAll('.available-staff-item').forEach(item => {
-                const text = item.getAttribute('data-search') || '';
-                item.style.display = (!kw || text.includes(kw)) ? 'flex' : 'none';
-            });
-        }
-        // Khung thêm nhân viên
+        // Lọc nhân sự khả dụng theo loại phân phòng và từ khóa tìm kiếm
         let currentStaffFilterType = 'ALL';
 
         function setStaffFilterType(type) {

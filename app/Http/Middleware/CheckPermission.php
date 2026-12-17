@@ -8,8 +8,22 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Middleware kiểm tra quyền thực thi chức năng theo mô hình phân quyền RBAC.
+ *
+ * Tuân thủ nghiêm ngặt ma trận phân quyền: không bỏ qua kiểm tra cho bất kỳ vai trò nào
+ * (kể cả Admin chỉ có quyền phê duyệt hồ sơ, không tự động có quyền xem/sửa nhân sự).
+ */
 class CheckPermission
 {
+    /**
+     * Xử lý yêu cầu HTTP và đối chiếu mã chức năng với danh sách quyền của người dùng.
+     *
+     * @param  Request  $request
+     * @param  Closure  $next
+     * @param  string   $maChucNang  Mã chức năng cần kiểm tra (ví dụ: NS_011, NS_018)
+     * @return Response
+     */
     public function handle(
         Request $request,
         Closure $next,
@@ -39,10 +53,17 @@ class CheckPermission
         return $next($request);
     }
 
+    /**
+     * Trích xuất danh sách mã chức năng được cấp quyền thực thi của tài khoản hiện tại.
+     * Ưu tiên đọc từ phiên làm việc (Session), nếu chưa có sẽ truy vấn trực tiếp từ CSDL.
+     *
+     * @param  Request  $request
+     * @return array<int, string>
+     */
     public static function resolvePermissions(Request $request): array
     {
         $sessionPerms = session('user_permissions');
-        if (is_array($sessionPerms) && !empty($sessionPerms)) {
+        if (is_array($sessionPerms) && !empty($sessionPerms) && (int) session('tai_khoan_id') === (int) Auth::id()) {
             return array_values(array_unique(array_map(
                 fn ($p) => mb_strtoupper(trim((string) $p)),
                 $sessionPerms

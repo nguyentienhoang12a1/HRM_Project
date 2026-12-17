@@ -1,5 +1,22 @@
 @extends('layout.app')
 @section('content')
+            @php
+                $nowVn = $vnNow ?? \Carbon\Carbon::now('Asia/Ho_Chi_Minh');
+                $empName = $authEmployee->ho_va_ten ?? session('ho_va_ten') ?? 'Nguyễn Văn An';
+                $empTitle = $authEmployee?->chucVu?->ten_chuc_vu ?? $authEmployee?->chuc_danh_dam_nhiem ?? 'Kỹ sư Phần mềm Senior';
+                $empDept = $authEmployee?->phongBan?->ten_phong_ban ?? 'Khối Công nghệ & Sản phẩm';
+                $vnDayMap = [
+                    0 => ['CN', 'Chủ Nhật'],
+                    1 => ['T2', 'Thứ Hai'],
+                    2 => ['T3', 'Thứ Ba'],
+                    3 => ['T4', 'Thứ Tư'],
+                    4 => ['T5', 'Thứ Năm'],
+                    5 => ['T6', 'Thứ Sáu'],
+                    6 => ['T7', 'Thứ Bảy'],
+                ];
+                $todayWeekdayFull = $vnDayMap[$nowVn->dayOfWeek][1] ?? 'Hôm nay';
+                $cycleStart = $nowVn->copy()->subDays(6);
+            @endphp
             <div class="max-w-[1440px] mx-auto p-space-lg">
                 <div class="flex flex-col w-full gap-space-lg">
                     <div
@@ -21,13 +38,12 @@
                                 </span>
                             </div>
                             <h1 class="font-headline-lg text-headline-lg text-primary tracking-tight mt-1">
-                                Xin chào, Nguyễn Văn An
+                                Xin chào, {{ $empName }}
                             </h1>
                             <p class="font-body-md text-body-md text-on-surface-variant flex items-center gap-2">
-                                <span>Kỹ sư Phần mềm Senior</span>
+                                <span>{{ $empTitle }}</span>
                                 <span>•</span>
-                                <span class="font-body-md-bold text-body-md-bold text-secondary">Khối Công nghệ &amp;
-                                    Sản phẩm (Tech &amp; Product Division)</span>
+                                <span class="font-body-md-bold text-body-md-bold text-secondary">{{ $empDept }}</span>
                             </p>
                         </div>
                         <div
@@ -35,10 +51,10 @@
                             <div class="flex flex-col text-right">
                                 <div
                                     class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-semibold">
-                                    Thời gian hệ thống</div>
+                                    Giờ chuẩn Việt Nam (GMT+7)</div>
                                 <div class="font-headline-md text-headline-md text-primary font-bold tabular-nums"
-                                    id="liveClock">08:42:15</div>
-                                <div class="font-body-sm text-body-sm text-on-surface-variant">Thứ Năm, 24/10/2024
+                                    id="liveClock">{{ $nowVn->format('H:i:s') }}</div>
+                                <div class="font-body-sm text-body-sm text-on-surface-variant" id="liveDate">{{ $todayWeekdayFull }}, {{ $nowVn->format('d/m/Y') }}
                                 </div>
                             </div>
                             <div class="h-10 w-px bg-surface-container-high hidden sm:block"></div>
@@ -75,7 +91,7 @@
                                     <div class="bg-secondary-container h-1.5 rounded-full" style="width: 95.4%"></div>
                                 </div>
                                 <span class="font-label-sm text-label-sm text-secondary font-semibold mt-1.5 block">Đạt
-                                    95.4% kế hoạch tháng 10</span>
+                                    95.4% kế hoạch tháng {{ $nowVn->format('m/Y') }}</span>
                             </div>
                         </div>
                         <div
@@ -97,7 +113,7 @@
                             </div>
                             <div class="mt-space-md flex items-center justify-between font-label-sm text-label-sm">
                                 <span class="text-on-surface-variant">Đã dùng: 2.5 ngày</span>
-                                <span class="text-primary font-semibold">Hạn: 31/12/2024</span>
+                                <span class="text-primary font-semibold">Hạn: 31/12/{{ $nowVn->year }}</span>
                             </div>
                         </div>
                         <div
@@ -320,76 +336,44 @@
                                         <h2 class="font-headline-md text-headline-md text-primary font-bold">Tiến độ
                                             chấm công 7 ngày gần nhất</h2>
                                     </div>
-                                    <span class="font-body-sm text-body-sm text-outline">Chu kỳ: 18/10 - 24/10</span>
+                                    <span class="font-body-sm text-body-sm text-outline">Chu kỳ: {{ $cycleStart->format('d/m') }} - {{ $nowVn->format('d/m/Y') }}</span>
                                 </div>
                                 <div class="grid grid-cols-7 gap-2 text-center">
-                                    <div class="flex flex-col items-center p-2 rounded-xl bg-surface-container-low">
-                                        <span class="font-label-sm text-label-sm text-outline">T6</span>
-                                        <span class="font-headline-sm text-headline-sm text-on-surface my-1">18</span>
-                                        <span
-                                            class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center text-[14px]">
-                                            <span class="material-symbols-outlined text-[16px]">check</span>
-                                        </span>
-                                        <span class="font-label-sm text-label-sm text-outline mt-1">8.5h</span>
-                                    </div>
-                                    <div
-                                        class="flex flex-col items-center p-2 rounded-xl bg-surface-container-low opacity-60">
-                                        <span class="font-label-sm text-label-sm text-outline">T7</span>
-                                        <span class="font-headline-sm text-headline-sm text-on-surface my-1">19</span>
-                                        <span
-                                            class="w-6 h-6 rounded-full bg-surface-container flex items-center justify-center text-[14px] text-outline">
-                                            -
-                                        </span>
-                                        <span class="font-label-sm text-label-sm text-outline mt-1">Nghỉ</span>
-                                    </div>
-                                    <div
-                                        class="flex flex-col items-center p-2 rounded-xl bg-surface-container-low opacity-60">
-                                        <span class="font-label-sm text-label-sm text-outline">CN</span>
-                                        <span class="font-headline-sm text-headline-sm text-on-surface my-1">20</span>
-                                        <span
-                                            class="w-6 h-6 rounded-full bg-surface-container flex items-center justify-center text-[14px] text-outline">
-                                            -
-                                        </span>
-                                        <span class="font-label-sm text-label-sm text-outline mt-1">Nghỉ</span>
-                                    </div>
-                                    <div class="flex flex-col items-center p-2 rounded-xl bg-surface-container-low">
-                                        <span class="font-label-sm text-label-sm text-outline">T2</span>
-                                        <span class="font-headline-sm text-headline-sm text-on-surface my-1">21</span>
-                                        <span
-                                            class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center text-[14px]">
-                                            <span class="material-symbols-outlined text-[16px]">check</span>
-                                        </span>
-                                        <span class="font-label-sm text-label-sm text-outline mt-1">8.0h</span>
-                                    </div>
-                                    <div class="flex flex-col items-center p-2 rounded-xl bg-surface-container-low">
-                                        <span class="font-label-sm text-label-sm text-outline">T3</span>
-                                        <span class="font-headline-sm text-headline-sm text-on-surface my-1">22</span>
-                                        <span
-                                            class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center text-[14px]">
-                                            <span class="material-symbols-outlined text-[16px]">check</span>
-                                        </span>
-                                        <span class="font-label-sm text-label-sm text-outline mt-1">9.2h</span>
-                                    </div>
-                                    <div class="flex flex-col items-center p-2 rounded-xl bg-surface-container-low">
-                                        <span class="font-label-sm text-label-sm text-outline">T4</span>
-                                        <span class="font-headline-sm text-headline-sm text-on-surface my-1">23</span>
-                                        <span
-                                            class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center text-[14px]">
-                                            <span class="material-symbols-outlined text-[16px]">check</span>
-                                        </span>
-                                        <span class="font-label-sm text-label-sm text-outline mt-1">8.1h</span>
-                                    </div>
-                                    <div
-                                        class="flex flex-col items-center p-2 rounded-xl bg-primary-container text-on-primary shadow-sm">
-                                        <span class="font-label-sm text-label-sm text-secondary-fixed">Hôm nay</span>
-                                        <span class="font-headline-sm text-headline-sm font-bold my-1">24</span>
-                                        <span
-                                            class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center text-[14px]">
-                                            <span class="material-symbols-outlined text-[16px]">schedule</span>
-                                        </span>
-                                        <span class="font-label-sm text-label-sm text-primary-fixed mt-1">Vào
-                                            08:15</span>
-                                    </div>
+                                    @php $sampleHours = ['8.5h', '8.0h', '9.2h', '8.1h', '8.3h', '8.0h']; @endphp
+                                    @for($offset = 6; $offset >= 0; $offset--)
+                                        @php
+                                            $dayObj = $nowVn->copy()->subDays($offset);
+                                            $shortLabel = $vnDayMap[$dayObj->dayOfWeek][0] ?? 'T2';
+                                            $isWeekend = in_array($dayObj->dayOfWeek, [0, 6], true);
+                                            $isToday = $offset === 0;
+                                        @endphp
+                                        @if($isToday)
+                                            <div class="flex flex-col items-center p-2 rounded-xl bg-primary-container text-on-primary shadow-sm">
+                                                <span class="font-label-sm text-label-sm text-secondary-fixed">Hôm nay</span>
+                                                <span class="font-headline-sm text-headline-sm font-bold my-1">{{ $dayObj->format('d') }}</span>
+                                                <span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center text-[14px]">
+                                                    <span class="material-symbols-outlined text-[16px]">schedule</span>
+                                                </span>
+                                                <span class="font-label-sm text-label-sm text-primary-fixed mt-1">Vào 08:15</span>
+                                            </div>
+                                        @elseif($isWeekend)
+                                            <div class="flex flex-col items-center p-2 rounded-xl bg-surface-container-low opacity-60">
+                                                <span class="font-label-sm text-label-sm text-outline">{{ $shortLabel }}</span>
+                                                <span class="font-headline-sm text-headline-sm text-on-surface my-1">{{ $dayObj->format('d') }}</span>
+                                                <span class="w-6 h-6 rounded-full bg-surface-container flex items-center justify-center text-[14px] text-outline">-</span>
+                                                <span class="font-label-sm text-label-sm text-outline mt-1">Nghỉ</span>
+                                            </div>
+                                        @else
+                                            <div class="flex flex-col items-center p-2 rounded-xl bg-surface-container-low">
+                                                <span class="font-label-sm text-label-sm text-outline">{{ $shortLabel }}</span>
+                                                <span class="font-headline-sm text-headline-sm text-on-surface my-1">{{ $dayObj->format('d') }}</span>
+                                                <span class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center text-[14px]">
+                                                    <span class="material-symbols-outlined text-[16px]">check</span>
+                                                </span>
+                                                <span class="font-label-sm text-label-sm text-outline mt-1">{{ $sampleHours[$offset % count($sampleHours)] }}</span>
+                                            </div>
+                                        @endif
+                                    @endfor
                                 </div>
                                 <div class="flex items-center justify-between pt-2">
                                     <div
@@ -436,11 +420,11 @@
                                                 SỰ KIỆN LỚN
                                             </span>
                                             <h3 class="font-headline-sm text-headline-sm font-bold leading-tight">
-                                                Cuộc thi Hackathon LiHKn Q2: Đổi mới Sáng tạo AI
+                                                Cuộc thi Hackathon LiHKn Q{{ $nowVn->quarter }}/{{ $nowVn->year }}: Đổi mới Sáng tạo AI
                                             </h3>
                                             <p class="font-body-sm text-body-sm text-primary-fixed mt-1">
                                                 Tổng giá trị giải thưởng lên tới 100.000.000 VNĐ. Hạn chót đăng ký đội
-                                                thi: 30/10/2024.
+                                                thi: {{ $nowVn->copy()->endOfMonth()->format('d/m/Y') }}.
                                             </p>
                                         </div>
                                     </div>
@@ -459,7 +443,7 @@
                                                 class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 line-clamp-2">Phòng
                                                 Y tế Doanh nghiệp tổ chức khám và tiêm ngừa cho toàn thể CBNV tại Trụ sở
                                                 HN &amp; Chi nhánh HCM.</span>
-                                            <span class="font-label-sm text-label-sm text-outline mt-1">23/10/2024 •
+                                            <span class="font-label-sm text-label-sm text-outline mt-1">{{ $nowVn->copy()->subDay()->format('d/m/Y') }} •
                                                 Ban Phúc lợi Nhân sự</span>
                                         </div>
                                     </div>
@@ -472,12 +456,12 @@
                                         </div>
                                         <div class="flex flex-col">
                                             <span class="font-body-md-bold text-body-md-bold text-on-surface">Vinh danh
-                                                Ngôi sao Tháng 9: Tech Pioneers</span>
+                                                Ngôi sao Tháng {{ $nowVn->copy()->subMonth()->format('m/Y') }}: Tech Pioneers</span>
                                             <span
                                                 class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 line-clamp-2">Chúc
                                                 mừng 5 cá nhân và 2 đội ngũ dự án hoàn thành xuất sắc KPI và cam kết
                                                 chất lượng sản phẩm.</span>
-                                            <span class="font-label-sm text-label-sm text-outline mt-1">21/10/2024 •
+                                            <span class="font-label-sm text-label-sm text-outline mt-1">{{ $nowVn->copy()->subDays(3)->format('d/m/Y') }} •
                                                 Truyền thông Nội bộ</span>
                                         </div>
                                     </div>
@@ -507,11 +491,26 @@
                         const clockEl = document.getElementById('liveClock');
                         if (!clockEl) return;
                         const now = new Date();
-                        const hours = String(now.getHours()).padStart(2, '0');
-                        const minutes = String(now.getMinutes()).padStart(2, '0');
-                        const seconds = String(now.getSeconds()).padStart(2, '0');
-                        clockEl.textContent = `${hours}:${minutes}:${seconds}`;
+                        clockEl.textContent = new Intl.DateTimeFormat('vi-VN', {
+                            timeZone: 'Asia/Ho_Chi_Minh',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                            hour12: false,
+                        }).format(now);
+
+                        const dateEl = document.getElementById('liveDate');
+                        if (dateEl) {
+                            dateEl.textContent = new Intl.DateTimeFormat('vi-VN', {
+                                timeZone: 'Asia/Ho_Chi_Minh',
+                                weekday: 'long',
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric',
+                            }).format(now);
+                        }
                     }
+                    updateClock();
                     setInterval(updateClock, 1000);
 
                     let isCheckedIn = true;

@@ -1,6 +1,11 @@
 @extends('layout.app')
 
 @section('content')
+            @php
+                $nowVn = $vnNow ?? \Carbon\Carbon::now('Asia/Ho_Chi_Minh');
+                $hrName = $authEmployee->ho_va_ten ?? session('ho_va_ten') ?? 'Phạm Mai Lan';
+                $hrCode = $authEmployee->ma_nhan_vien ?? 'HR-0104';
+            @endphp
             <div class="max-w-[1440px] mx-auto p-space-lg">
                 <div class="flex flex-col w-full gap-space-lg">
                     <!-- Top Operational Banner & Quick Actions -->
@@ -21,16 +26,16 @@
                                 <div class="flex items-center gap-space-xs flex-wrap">
                                     <h1
                                         class="font-headline-md text-headline-md text-primary tracking-tight font-bold">
-                                        Phạm Mai Lan</h1>
+                                        {{ $hrName }}</h1>
                                     <span
                                         class="px-2 py-0.5 rounded-full bg-secondary-container/20 text-on-secondary-container font-label-sm text-label-sm font-semibold">Trưởng
                                         nhóm Vận hành HR</span>
                                     <span
                                         class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-medium">Mã
-                                        NV: HR-0104</span>
+                                        NV: {{ $hrCode }}</span>
                                 </div>
                                 <p class="font-body-sm text-body-sm text-outline mt-0.5 truncate">Trung tâm Điều hành
-                                    Nghiệp vụ Nhân sự LiHKn Enterprise • Kỳ vận hành: Tháng 05/2025</p>
+                                    Nghiệp vụ Nhân sự LiHKn Enterprise • Kỳ vận hành: Tháng {{ $nowVn->format('m/Y') }} ({{ $nowVn->format('d/m/Y') }} • GMT+7)</p>
                             </div>
                         </div>
                         <!-- Quick Action Bar -->
@@ -161,7 +166,7 @@
                                 <div class="flex items-center gap-space-xs">
                                     <div class="w-2.5 h-2.5 rounded-full bg-primary-container"></div>
                                     <h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Kỳ Chốt
-                                        công &amp; Lương T5</h2>
+                                        công &amp; Lương T{{ $nowVn->month }}/{{ $nowVn->year }}</h2>
                                 </div>
                                 <span
                                     class="px-2 py-0.5 rounded-full bg-secondary-container/20 text-on-secondary-container font-label-sm text-label-sm font-semibold">Ngày
@@ -197,7 +202,7 @@
                                             class="font-label-md text-label-md text-on-error-container font-semibold">4
                                             nhân viên quên check-in</span>
                                         <p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">Cần
-                                            gửi nhắc nhở giải trình ca làm việc ngày 28/05 trước khi khóa bảng lương tự
+                                            gửi nhắc nhở giải trình ca làm việc ngày {{ $nowVn->copy()->subDay()->format('d/m/Y') }} trước khi khóa bảng lương tự
                                             động.</p>
                                         <div class="flex items-center gap-space-xs mt-2">
                                             <button
@@ -217,7 +222,7 @@
                                     <div class="flex items-center gap-space-xs text-on-surface-variant">
                                         <span
                                             class="material-symbols-outlined text-[16px] text-tertiary-container">schedule</span>
-                                        <span>Chốt đơn phép: 30/05</span>
+                                        <span>Chốt đơn phép: {{ $nowVn->copy()->endOfMonth()->format('d/m/Y') }}</span>
                                     </div>
                                     <span class="text-tertiary-container font-semibold">Hoàn tất</span>
                                 </div>
@@ -244,7 +249,7 @@
                                 <div class="flex items-center gap-space-xs">
                                     <div class="w-2.5 h-2.5 rounded-full bg-secondary-container"></div>
                                     <h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Phễu Tuyển
-                                        dụng Q2</h2>
+                                        dụng Quý {{ $nowVn->quarter }}/{{ $nowVn->year }}</h2>
                                 </div>
                                 <span
                                     class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-semibold">6
@@ -352,7 +357,7 @@
                                 </div>
                                 <span
                                     class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-semibold">Tháng
-                                    05</span>
+                                    {{ $nowVn->format('m/Y') }}</span>
                             </div>
                             <!-- Contract Alert Badge -->
                             <div
@@ -485,8 +490,8 @@
                                                 <span
                                                     class="font-body-md text-body-md font-semibold text-on-surface">Đơn
                                                     công tác phí dự án Đà Nẵng</span>
-                                                <span class="font-body-sm text-body-sm text-outline">Thời gian: 20/05 -
-                                                    24/05/2025 (5 ngày)</span>
+                                                <span class="font-body-sm text-body-sm text-outline">Thời gian: {{ $nowVn->copy()->subDays(5)->format('d/m') }} -
+                                                    {{ $nowVn->copy()->subDay()->format('d/m/Y') }} (5 ngày)</span>
                                             </div>
                                         </td>
                                         <td class="py-space-md px-space-md">
@@ -559,7 +564,7 @@
                                                     class="font-body-md text-body-md font-semibold text-on-surface">Ngân
                                                     sách đào tạo Agile Coaching ICP-ACC</span>
                                                 <span class="font-body-sm text-body-sm text-outline">Khóa học chuyên
-                                                    môn Q2 • Viện Đào tạo Agile</span>
+                                                    môn Quý {{ $nowVn->quarter }}/{{ $nowVn->year }} • Viện Đào tạo Agile</span>
                                             </div>
                                         </td>
                                         <td class="py-space-md px-space-md">

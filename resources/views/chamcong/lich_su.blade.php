@@ -9,7 +9,10 @@
 <body class="bg-light">
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4 class="mb-0">Lịch sử chấm công</h4>
+        <div>
+            <h4 class="mb-0">Lịch sử chấm công</h4>
+            <small class="text-muted">Múi giờ chuẩn Việt Nam (GMT+7): {{ \Carbon\Carbon::now('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') }}</small>
+        </div>
         <a href="{{ route('chamcong.index') }}" class="btn btn-secondary btn-sm">Quay lại máy chấm công</a>
     </div>
 

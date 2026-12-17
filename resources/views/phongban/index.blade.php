@@ -1,3 +1,7 @@
+{{--
+    Giao diện Danh sách Phòng ban Doanh nghiệp.
+    Giữ nguyên bố cục giao diện mẫu, hiển thị thống kê quy mô phòng ban và liên kết sơ đồ tổ chức.
+--}}
 @extends('layout.app')
 
 @push('styles')
@@ -65,7 +69,7 @@
                     <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0;">
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                             <span style="padding: 2px 10px; border-radius: 999px; background-color: #dbeafe; color: #1e40af; font-size: 11px; font-weight: 800; letter-spacing: 0.04em;">
-                                USE CASE NS-021
+                                QUẢN LÝ PHÒNG BAN
                             </span>
                             <span style="color: #94a3b8; font-size: 12px;">•</span>
                             <span style="font-size: 13px; color: #64748b; font-weight: 500;">
@@ -90,7 +94,7 @@
                             style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 12px; background-color: #f1f5f9; color: #0f294a; font-size: 13.5px; font-weight: 700; border: 1px solid #cbd5e1; text-decoration: none; white-space: nowrap;"
                             class="hover:bg-surface-container-high transition-all">
                             <span class="material-symbols-outlined" style="font-size: 20px;">account_tree</span>
-                            <span>Cơ cấu tổ chức (NS-025)</span>
+                            <span>Sơ đồ cơ cấu tổ chức</span>
                         </a>
                     @endif
 
@@ -219,14 +223,14 @@
             </form>
 
             @if($totalDepartments === 0)
-                <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-600">
-                    <div class="font-bold text-base">Chưa có dữ liệu phòng ban (E1)</div>
-                    <p class="text-sm text-slate-400 mt-1">Hiện chưa có phòng ban nào được khai báo trong hệ thống.</p>
+                <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 p-10 text-center text-on-surface">
+                    <div class="font-bold text-base">Chưa có dữ liệu phòng ban</div>
+                    <p class="text-sm text-outline mt-1">Hiện chưa có phòng ban nào được khai báo trong hệ thống.</p>
                 </div>
             @elseif($phongBans->isEmpty() && $hasSearch)
-                <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-600">
-                    <div class="font-bold text-base">Không tìm thấy phòng ban phù hợp (E2)</div>
-                    <p class="text-sm text-slate-400 mt-1">Không có phòng ban nào khớp với từ khóa "{{ request('keyword') }}".</p>
+                <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 p-10 text-center text-on-surface">
+                    <div class="font-bold text-base">Không tìm thấy phòng ban phù hợp</div>
+                    <p class="text-sm text-outline mt-1">Không có phòng ban nào khớp với từ khóa "{{ request('keyword') }}".</p>
                 </div>
             @endif
 

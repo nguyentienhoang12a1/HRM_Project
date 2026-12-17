@@ -8,10 +8,12 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Middleware xác thực phiên đăng nhập (401) và kiểm tra quyền thao tác + phạm vi dữ liệu (403).
+ * Middleware tổng hợp xác thực phiên đăng nhập (HTTP 401), kiểm tra trạng thái tài khoản/nhân sự,
+ * đồng thời kiểm tra quyền chức năng & phạm vi dữ liệu (HTTP 403).
  */
 class CheckPermissionAndScope
 {
+    /** @var array<int, string> Danh sách tên route chấm công FaceID công khai không yêu cầu đăng nhập */
     private array $publicRouteNames = [
         'chamcong.index',
         'chamcong.facedata',
@@ -21,6 +23,7 @@ class CheckPermissionAndScope
         'chamcong.verify.admin.face',
     ];
 
+    /** @var array<int, string> Danh sách đường dẫn URI chấm công công khai */
     private array $publicPaths = [
         'cham-cong',
         'cham-cong/face-data',
@@ -30,6 +33,14 @@ class CheckPermissionAndScope
         'cham-cong/kiem-tra-admin-faceid',
     ];
 
+    /**
+     * Kiểm tra phiên đăng nhập hợp lệ, trạng thái hoạt động của tài khoản và quyền hạn RBAC.
+     *
+     * @param  Request      $request
+     * @param  Closure      $next
+     * @param  string|null  $requiredPermission  Mã quyền chức năng bắt buộc (nếu có)
+     * @return Response
+     */
     public function handle(Request $request, Closure $next, ?string $requiredPermission = null): Response
     {
         if ($this->isPublicChamCongRequest($request)) {
@@ -47,6 +58,11 @@ class CheckPermissionAndScope
         /** @var \App\Models\TaiKhoan $user */
         $user = Auth::user();
         $user->loadMissing('nhanVien', 'vaiTros.chucNangs');
+
+        // Đồng bộ ngữ cảnh phân quyền vào Session khi khôi phục qua Cookie Ghi nhớ đăng nhập hoặc khi đổi tài khoản
+        if (!$request->session()->has('user_roles') || (int) $request->session()->get('tai_khoan_id') !== (int) $user->id) {
+            $user->hydrateSessionContext($request);
+        }
 
         if (!$user->trang_thai) {
             Auth::logout();
@@ -96,6 +112,12 @@ class CheckPermissionAndScope
         return $next($request);
     }
 
+    /**
+     * Kiểm tra yêu cầu hiện tại có thuộc phân hệ Kiosk Chấm công FaceID công khai hay không.
+     *
+     * @param  Request  $request
+     * @return bool
+     */
     private function isPublicChamCongRequest(Request $request): bool
     {
         $routeName = $request->route()?->getName();

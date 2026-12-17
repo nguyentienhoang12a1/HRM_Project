@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Định tuyến phân hệ Quản lý Hồ sơ Nhân sự & Phê duyệt Hồ sơ.
+ *
+ * Mọi tuyến đường đều được bảo vệ bởi chuỗi middleware xác thực phiên (`auth`),
+ * kiểm tra trạng thái tài khoản (`permission.scope`), quyền chức năng (`CheckPermission`)
+ * và phạm vi dữ liệu (`CheckScope`) theo đúng ma trận phân quyền RBAC.
+ */
+
 use App\Http\Controllers\NhanSuController;
 use App\Http\Controllers\PheDuyetController;
 use Illuminate\Support\Facades\Route;

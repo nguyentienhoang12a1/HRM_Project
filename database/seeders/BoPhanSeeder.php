@@ -5,6 +5,9 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Seeder khởi tạo danh mục Bộ phận chuyên môn trực thuộc từng Phòng ban.
+ */
 class BoPhanSeeder extends Seeder
 {
     public function run(): void

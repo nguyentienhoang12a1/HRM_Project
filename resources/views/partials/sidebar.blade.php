@@ -1,7 +1,14 @@
+{{--
+    Thanh thực đơn điều hướng bên trái (Sidebar).
+    Giữ nguyên bố cục giao diện mẫu LiHKn HRM Enterprise và phân luồng liên kết theo quyền hạn tài khoản.
+--}}
 @php
     $perms = $authPermissions ?? [];
-    $hasPerm = fn (string $code) => in_array(strtoupper($code), $perms, true);
-    $isRoute = fn (string ...$patterns) => request()->routeIs(...$patterns);
+    $hasPerm = fn (string $code): bool => in_array(strtoupper($code), $perms, true);
+    $isRoute = fn (string ...$patterns): bool => request()->routeIs(...$patterns);
+
+    $activeClass = 'bg-primary-container text-on-primary font-body-md-bold shadow-[0_1px_4px_rgba(30,58,138,0.25)]';
+    $normalClass = 'font-body-md text-body-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all';
 @endphp
 <aside class="fixed left-0 top-0 h-screen w-72 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between select-none overflow-y-auto">
     <div class="flex flex-col">
@@ -23,122 +30,119 @@
                 Phân hệ điều hành
             </p>
 
-            <nav class="flex flex-col gap-1">
-                <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('pages.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
+            <nav class="flex flex-col gap-space-xs">
+                <a class="flex items-center gap-space-sm px-space-md py-3 rounded-xl {{ $isRoute('pages.*', 'dashboard') ? $activeClass : $normalClass }}"
                     href="{{ route('dashboard') }}">
                     <span class="material-symbols-outlined text-[20px]">grid_view</span>
                     <span>Tổng quan Dashboard</span>
                 </a>
 
                 @if($hasPerm('NS_021'))
-                    <a class="flex items-center justify-between px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('phong_ban.index', 'phong_ban.index_show', 'phong_ban.nhan_vien') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
+                    <a class="flex items-center justify-between px-space-md py-2.5 rounded-xl {{ $isRoute('phong_ban.*') ? $activeClass : $normalClass }}"
                         href="{{ route('phong_ban.index') }}">
                         <div class="flex items-center gap-space-sm">
                             <span class="material-symbols-outlined text-[20px]">domain</span>
-                            <span>Quản lý Phòng ban</span>
+                            <span>Cơ cấu Phòng ban</span>
                         </div>
-                        <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-bold">{{ $departmentCount ?? 0 }}</span>
-                    </a>
-                @endif
-
-                @if($hasPerm('NS_025'))
-                    <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('phong_ban.org_chart') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
-                        href="{{ route('phong_ban.org_chart') }}">
-                        <span class="material-symbols-outlined text-[20px]">account_tree</span>
-                        <span>Cơ cấu Tổ chức</span>
+                        <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-bold">
+                            {{ $departmentCount ?? 0 }}
+                        </span>
                     </a>
                 @endif
 
                 @if($hasPerm('NS_012'))
-                    <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('nhan_su.index', 'nhan_su.index_show', 'nhan_su.show', 'nhan_su.edit', 'nhan_su.review_update', 'nhan_su.history') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
+                    <a class="flex items-center gap-space-sm px-space-md py-3 rounded-xl {{ $isRoute('nhan_su.index', 'nhan_su.index_show', 'nhan_su.show', 'nhan_su.create', 'nhan_su.review_create', 'nhan_su.edit', 'nhan_su.review_update', 'nhan_su.history') ? $activeClass : $normalClass }}"
                         href="{{ route('nhan_su.index') }}">
                         <span class="material-symbols-outlined text-[20px]">badge</span>
                         <span>Nhân sự &amp; Hồ sơ</span>
                     </a>
                 @elseif($hasPerm('NS_013'))
-                    <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('nhan_su.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
+                    <a class="flex items-center gap-space-sm px-space-md py-3 rounded-xl {{ $isRoute('nhan_su.*') ? $activeClass : $normalClass }}"
                         href="{{ route('nhan_su.index_show') }}">
                         <span class="material-symbols-outlined text-[20px]">badge</span>
-                        <span>Hồ sơ cá nhân</span>
+                        <span>Nhân sự &amp; Hồ sơ</span>
                     </a>
                 @endif
 
-                @if($hasPerm('NS_011'))
-                    <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('nhan_su.create', 'nhan_su.review_create') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
-                        href="{{ route('nhan_su.create') }}">
-                        <span class="material-symbols-outlined text-[20px]">person_add</span>
-                        <span>Thêm hồ sơ mới</span>
-                    </a>
-
-                    <a class="flex items-center justify-between px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('nhan_su.pending') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
-                        href="{{ route('nhan_su.pending') }}">
-                        <div class="flex items-center gap-space-sm">
-                            <span class="material-symbols-outlined text-[20px]">hourglass_top</span>
-                            <span>Hồ sơ gửi duyệt</span>
-                        </div>
-                        @if(($pendingApprovalCount ?? 0) > 0)
-                            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">{{ $pendingApprovalCount }}</span>
-                        @endif
-                    </a>
-                @endif
+                <a class="flex items-center gap-space-sm px-space-md py-3 rounded-xl {{ $isRoute('chamcong.*') ? $activeClass : $normalClass }}"
+                    href="{{ route('chamcong.index') }}">
+                    <span class="material-symbols-outlined text-[20px]">schedule</span>
+                    <span>Chấm công &amp; Ca kíp</span>
+                </a>
 
                 @if($hasPerm('NS_018'))
-                    <a class="flex items-center justify-between px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('phe_duyet.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
+                    <a class="flex items-center justify-between px-space-md py-3 rounded-xl {{ $isRoute('phe_duyet.*') ? $activeClass : $normalClass }}"
                         href="{{ route('phe_duyet.index') }}">
                         <div class="flex items-center gap-space-sm">
                             <span class="material-symbols-outlined text-[20px]">fact_check</span>
-                            <span>Duyệt hồ sơ nhân viên</span>
+                            <span>Phê duyệt &amp; Đơn từ</span>
                         </div>
-                        @if(($pendingApprovalCount ?? 0) > 0)
-                            <span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-xs font-bold">{{ $pendingApprovalCount }}</span>
-                        @endif
+                        <span class="px-space-xs py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-bold">
+                            {{ $pendingApprovalCount ?? 0 }}
+                        </span>
                     </a>
-
-                    <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('admin.roles.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
-                        href="{{ route('admin.roles.index') }}">
-                        <span class="material-symbols-outlined text-[20px]">admin_panel_settings</span>
-                        <span>Phân quyền Tài khoản</span>
+                @elseif($hasPerm('NS_011'))
+                    <a class="flex items-center justify-between px-space-md py-3 rounded-xl {{ $isRoute('nhan_su.pending') ? $activeClass : $normalClass }}"
+                        href="{{ route('nhan_su.pending') }}">
+                        <div class="flex items-center gap-space-sm">
+                            <span class="material-symbols-outlined text-[20px]">fact_check</span>
+                            <span>Phê duyệt &amp; Đơn từ</span>
+                        </div>
+                        <span class="px-space-xs py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-bold">
+                            {{ $pendingApprovalCount ?? 0 }}
+                        </span>
                     </a>
                 @endif
 
-                <a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('chamcong.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
-                    href="{{ route('chamcong.lichsu') }}">
-                    <span class="material-symbols-outlined text-[20px]">schedule</span>
-                    <span>Chấm công &amp; Lịch sử</span>
-                </a>
+                @if($hasPerm('NS_025'))
+                    <a class="flex items-center gap-space-sm px-space-md py-3 rounded-xl {{ $isRoute('phong_ban.org_chart') ? $activeClass : $normalClass }}"
+                        href="{{ route('phong_ban.org_chart') }}">
+                        <span class="material-symbols-outlined text-[20px]">query_stats</span>
+                        <span>Sơ đồ Tổ chức</span>
+                    </a>
+                @endif
 
-                <a class="flex items-center justify-between px-space-md py-2.5 rounded-xl font-body-md text-body-md transition-all {{ $isRoute('thong_bao.*') ? 'bg-primary-container text-on-primary font-bold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface' }}"
+                <a class="flex items-center justify-between px-space-md py-3 rounded-xl {{ $isRoute('thong_bao.*') ? $activeClass : $normalClass }}"
                     href="{{ route('thong_bao.index') }}">
                     <div class="flex items-center gap-space-sm">
                         <span class="material-symbols-outlined text-[20px]">notifications</span>
-                        <span>Thông báo</span>
+                        <span>Hộp thư Thông báo</span>
                     </div>
                     @if(($unreadNotificationCount ?? 0) > 0)
-                        <span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-xs font-bold">{{ $unreadNotificationCount }}</span>
+                        <span class="px-space-xs py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-bold">
+                            {{ $unreadNotificationCount }}
+                        </span>
                     @endif
+                </a>
+
+                <a class="flex items-center gap-space-sm px-space-md py-3 rounded-xl {{ $isRoute('admin.roles.*', 'password.change.*') ? $activeClass : $normalClass }}"
+                    href="{{ $hasPerm('NS_018') ? route('admin.roles.index') : route('password.change.form') }}">
+                    <span class="material-symbols-outlined text-[20px]">settings</span>
+                    <span>Cài đặt hệ thống</span>
                 </a>
             </nav>
         </div>
     </div>
 
-    <div class="mt-auto">
+    <div>
         <div class="p-space-md m-space-md bg-surface-container-low rounded-xl flex items-center justify-between">
             <div class="flex items-center gap-space-sm">
                 <span class="material-symbols-outlined text-secondary text-[22px]">domain</span>
                 <div class="flex flex-col">
-                    <span class="font-label-md text-label-md text-on-surface font-semibold">VNPT / LiHKn Corp</span>
+                    <span class="font-label-md text-label-md text-on-surface font-semibold">LiHKn Corp</span>
                     <span class="font-body-sm text-body-sm text-outline">Headquarters VN</span>
                 </div>
             </div>
             <span class="material-symbols-outlined text-outline text-[18px]">verified</span>
         </div>
 
-        <div class="px-4 pb-4">
+        {{-- Nút đăng xuất khỏi phiên làm việc --}}
+        <div class="mt-auto px-4 py-3">
             <form action="{{ route('logout') }}" method="POST">
                 @csrf
                 <button type="submit"
-                    class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-sm transition cursor-pointer">
-                    <span class="material-symbols-outlined text-[18px]">logout</span>
+                    class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-title-sm rounded-lg transition duration-200 cursor-pointer">
+                    <span class="material-symbols-outlined text-[19px]">logout</span>
                     <span>Đăng xuất</span>
                 </button>
             </form>

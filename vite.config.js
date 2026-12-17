@@ -9,6 +9,7 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
+                'resources/js/login.js',
                 'resources/css/Index_HR.css',
                 'resources/css/login.css',
                 'resources/css/pages/index.css',

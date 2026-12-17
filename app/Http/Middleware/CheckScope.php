@@ -8,8 +8,24 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Middleware xác định phạm vi dữ liệu (Scope) được phép thao tác của một chức năng.
+ *
+ * Các cấp phạm vi chuẩn:
+ * - PV_HeThong / PV_CongTy: Toàn hệ thống hoặc toàn công ty
+ * - PV_PhongBan: Chỉ dữ liệu thuộc phòng ban của người dùng
+ * - PV_CaNhan: Chỉ hồ sơ cá nhân của chính người dùng đang đăng nhập
+ */
 class CheckScope
 {
+    /**
+     * Giải quyết phạm vi dữ liệu của chức năng và gắn vào thuộc tính Request (`user_scopes`).
+     *
+     * @param  Request  $request
+     * @param  Closure  $next
+     * @param  string   $maChucNang  Mã chức năng cần lấy phạm vi dữ liệu
+     * @return Response
+     */
     public function handle(
         Request $request,
         Closure $next,
@@ -34,12 +50,18 @@ class CheckScope
         return $next($request);
     }
 
+    /**
+     * Lấy danh sách mã phạm vi dữ liệu được gán cho tài khoản đối với một chức năng cụ thể.
+     *
+     * @param  string  $targetFunction  Mã chức năng (ví dụ: NS_012, NS_022)
+     * @return array<int, string>
+     */
     public static function resolveScopesForFunction(string $targetFunction): array
     {
         $targetFunction = mb_strtoupper(trim($targetFunction));
         $sessionScopes = session('user_scope');
 
-        if (is_array($sessionScopes) && !empty($sessionScopes)) {
+        if (is_array($sessionScopes) && !empty($sessionScopes) && (int) session('tai_khoan_id') === (int) Auth::id()) {
             return collect($sessionScopes)
                 ->filter(fn ($item) => mb_strtoupper(trim((string) (((array) $item)['ma_chuc_nang'] ?? ''))) === $targetFunction)
                 ->map(fn ($item) => trim((string) (((array) $item)['ma_pham_vi'] ?? '')))

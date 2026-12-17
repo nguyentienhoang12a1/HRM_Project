@@ -58,8 +58,13 @@ Route::middleware(['auth', 'permission.scope'])->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])
         ->name('logout');
 
-    // Điều hướng Dashboard theo vai trò
-    Route::get('/dashboard', function () {
+    // Điều hướng Dashboard theo vai trò (hỗ trợ cả phiên khôi phục tự động qua Cookie Ghi nhớ đăng nhập)
+    Route::get('/dashboard', function (\Illuminate\Http\Request $request) {
+        /** @var \App\Models\TaiKhoan|null $user */
+        $user = Auth::user();
+        if ($user && (!$request->session()->has('user_roles') || (int) $request->session()->get('tai_khoan_id') !== (int) $user->id)) {
+            $user->hydrateSessionContext($request);
+        }
         $roleKeys = session('user_roles', []);
 
         return match (true) {
@@ -82,7 +87,7 @@ Route::middleware(['auth', 'permission.scope'])->group(function () {
         };
     })->name('dashboard');
 
-    // 5 Trang chủ theo vai trò
+    // 5 Trang chủ điều hành theo vai trò hệ thống
     Route::get('/admin/home', function () {
         $user = Auth::user();
         abort_unless(
@@ -92,9 +97,19 @@ Route::middleware(['auth', 'permission.scope'])->group(function () {
         );
         $pendingNewCount = HoSoChoPheDuyet::where('trang_thai', HoSoChoPheDuyet::TRANG_THAI_CHO_DUYET)->count();
         $pendingUpdateCount = YeuCauCapNhatNhanVien::where('trang_thai', YeuCauCapNhatNhanVien::TRANG_THAI_CHO_DUYET)->count();
-        $recentLogs = NhatKyHeThong::with('taiKhoan.nhanVien')->latest('id')->take(8)->get();
+        $recentLogs = NhatKyHeThong::with('taiKhoan.nhanVien.chucVu')->latest('id')->take(10)->get();
+        $totalAccounts = \App\Models\TaiKhoan::count();
+        $lockedAccounts = \App\Models\TaiKhoan::with('nhanVien.chucVu')->where('trang_thai', false)->get();
+        $roleStats = \App\Models\VaiTro::withCount('taiKhoans')->get()->keyBy('ma_vai_tro');
 
-        return view('pages.Index_Admin', compact('pendingNewCount', 'pendingUpdateCount', 'recentLogs'));
+        return view('pages.Index_Admin', compact(
+            'pendingNewCount',
+            'pendingUpdateCount',
+            'recentLogs',
+            'totalAccounts',
+            'lockedAccounts',
+            'roleStats'
+        ));
     })->name('pages.admin');
 
     Route::get('/giam-doc/home', function () {

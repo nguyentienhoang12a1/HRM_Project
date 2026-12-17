@@ -7,8 +7,24 @@ use App\Models\TaiKhoan;
 use App\Models\ThongBao;
 use Illuminate\Support\Collection;
 
+/**
+ * Dịch vụ quản lý và phân phối thông báo nội bộ theo thời gian thực.
+ *
+ * Hỗ trợ gửi thông báo theo nhóm vai trò (ví dụ: gửi tới tất cả Admin khi có hồ sơ chờ duyệt)
+ * hoặc gửi đích danh tới từng nhân sự cụ thể.
+ */
 class NotificationService
 {
+    /**
+     * Gửi thông báo tới toàn bộ tài khoản đang hoạt động thuộc một vai trò chỉ định.
+     *
+     * @param  string       $maVaiTro      Mã vai trò nhận thông báo (ví dụ: VT_Admin, VT_HR)
+     * @param  string       $loaiThongBao  Phân loại thông báo nghiệp vụ
+     * @param  string       $tenThongBao   Tiêu đề thông báo
+     * @param  string       $noiDung       Nội dung chi tiết thông báo
+     * @param  string|null  $lienKet       Đường dẫn điều hướng nhanh khi mở thông báo
+     * @return ThongBao
+     */
     public function notifyRole(
         string $maVaiTro,
         string $loaiThongBao,
@@ -29,6 +45,16 @@ class NotificationService
         return $this->notifyEmployees($maNhanViens, $loaiThongBao, $tenThongBao, $noiDung, $lienKet);
     }
 
+    /**
+     * Gửi thông báo tới một nhân viên cụ thể theo mã nhân viên.
+     *
+     * @param  string|null  $maNhanVien
+     * @param  string       $loaiThongBao
+     * @param  string       $tenThongBao
+     * @param  string       $noiDung
+     * @param  string|null  $lienKet
+     * @return ThongBao|null
+     */
     public function notifyEmployee(
         ?string $maNhanVien,
         string $loaiThongBao,
@@ -43,6 +69,16 @@ class NotificationService
         return $this->notifyEmployees([$maNhanVien], $loaiThongBao, $tenThongBao, $noiDung, $lienKet);
     }
 
+    /**
+     * Khởi tạo bản ghi thông báo gốc và phân phối tới danh sách mã nhân viên người nhận.
+     *
+     * @param  array<int, string|null>  $maNhanViens
+     * @param  string                   $loaiThongBao
+     * @param  string                   $tenThongBao
+     * @param  string                   $noiDung
+     * @param  string|null              $lienKet
+     * @return ThongBao
+     */
     public function notifyEmployees(
         array $maNhanViens,
         string $loaiThongBao,
@@ -74,6 +110,13 @@ class NotificationService
         return $thongBao;
     }
 
+    /**
+     * Truy vấn danh sách thông báo gần nhất của một nhân viên để hiển thị trên Header / Hộp thư.
+     *
+     * @param  string|null  $maNhanVien
+     * @param  int          $limit
+     * @return Collection<int, NguoiNhanThongBao>
+     */
     public function getNotificationsFor(?string $maNhanVien, int $limit = 10): Collection
     {
         if (!$maNhanVien) {
@@ -87,6 +130,12 @@ class NotificationService
             ->get();
     }
 
+    /**
+     * Đếm số lượng thông báo chưa đọc của nhân viên.
+     *
+     * @param  string|null  $maNhanVien
+     * @return int
+     */
     public function unreadCountFor(?string $maNhanVien): int
     {
         if (!$maNhanVien) {

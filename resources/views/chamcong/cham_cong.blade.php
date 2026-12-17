@@ -17,6 +17,9 @@
             <div class="text-left">
                 <h1 class="text-3xl font-black tracking-wide text-blue-400">CHẤM CÔNG FACEID</h1>
                 <p id="status-text" class="text-slate-400 mt-1 font-medium">Đang khởi tạo hệ thống AI...</p>
+                <p id="kiosk-vn-clock" class="text-xs text-slate-400 font-mono mt-0.5">
+                    {{ \Carbon\Carbon::now('Asia/Ho_Chi_Minh')->format('d/m/Y • H:i:s') }} (GMT+7)
+                </p>
             </div>
             <a href="{{ route('chamcong.lichsu') }}"
                 class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-semibold rounded-lg transition shrink-0">
@@ -315,7 +318,20 @@
             resultBox.classList.remove('hidden');
         }
 
-        document.addEventListener("DOMContentLoaded", initSystem);
+        document.addEventListener("DOMContentLoaded", () => {
+            initSystem();
+            const clockEl = document.getElementById('kiosk-vn-clock');
+            if (clockEl) {
+                const tick = () => {
+                    const now = new Date();
+                    const d = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' }).format(now);
+                    const t = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(now);
+                    clockEl.textContent = `${d} • ${t} (GMT+7)`;
+                };
+                tick();
+                setInterval(tick, 1000);
+            }
+        });
     </script>
 </body>
 

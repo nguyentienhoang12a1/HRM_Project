@@ -1,3 +1,7 @@
+{{--
+    Giao diện Hồ sơ Chi tiết Phòng ban Doanh nghiệp.
+    Hiển thị thông tin hành chính, lãnh đạo phụ trách và cơ cấu phân bổ vị trí công việc.
+--}}
 @extends('layout.app')
 
 @push('styles')
@@ -87,7 +91,7 @@
                 <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-start gap-2.5">
                     <span class="material-symbols-outlined text-[20px]">info</span>
                     <div>
-                        <strong>Thông tin phòng ban chưa được cập nhật đầy đủ (E3):</strong>
+                        <strong>Thông tin phòng ban chưa được cập nhật đầy đủ:</strong>
                         Còn thiếu: {{ implode(', ', $missingFields) }}.
                     </div>
                 </div>

@@ -18,8 +18,17 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Throwable;
 
+/**
+ * Controller Trung tâm Phê duyệt Hồ sơ Nhân sự dành riêng cho Quản trị viên (Admin).
+ *
+ * Thực thi nguyên tắc phân tách nhiệm vụ: Admin tiếp nhận các hồ sơ nhân viên mới
+ * và yêu cầu cập nhật thông tin từ bộ phận Nhân sự / Cán bộ nhân viên để phê duyệt hoặc từ chối.
+ */
 class PheDuyetController extends Controller
 {
+    /**
+     * Khởi tạo controller với dịch vụ nghiệp vụ hồ sơ nhân sự.
+     */
     public function __construct(
         private readonly EmployeeProfileService $profileService
     ) {}
@@ -77,6 +86,12 @@ class PheDuyetController extends Controller
         return view('pheduyet.show_new', compact('hoSo', 'data', 'meta', 'fieldLabels'));
     }
 
+    /**
+     * Phê duyệt hồ sơ nhân viên mới: ghi vào bảng NhanVien chính thức, tạo tài khoản và gửi thông báo.
+     *
+     * @param  int  $id  ID bản ghi HoSoChoPheDuyet
+     * @return RedirectResponse
+     */
     public function approveNewEmployee(int $id): RedirectResponse
     {
         $hoSo = HoSoChoPheDuyet::findOrFail($id);
@@ -95,6 +110,13 @@ class PheDuyetController extends Controller
         }
     }
 
+    /**
+     * Từ chối hồ sơ nhân viên mới kèm lý do bắt buộc và phản hồi thông báo cho người tạo hồ sơ.
+     *
+     * @param  Request  $request
+     * @param  int      $id       ID bản ghi HoSoChoPheDuyet
+     * @return RedirectResponse
+     */
     public function rejectNewEmployee(Request $request, int $id): RedirectResponse
     {
         $request->validate([
@@ -127,6 +149,12 @@ class PheDuyetController extends Controller
         return view('pheduyet.show_update', compact('yeuCau'));
     }
 
+    /**
+     * Phê duyệt yêu cầu cập nhật hồ sơ: áp dụng dữ liệu mới, lưu vết lịch sử thay đổi và gửi thông báo.
+     *
+     * @param  int  $id  ID bản ghi YeuCauCapNhatNhanVien
+     * @return RedirectResponse
+     */
     public function approveUpdateRequest(int $id): RedirectResponse
     {
         $yeuCau = YeuCauCapNhatNhanVien::findOrFail($id);
@@ -145,6 +173,13 @@ class PheDuyetController extends Controller
         }
     }
 
+    /**
+     * Từ chối yêu cầu cập nhật thông tin nhân viên, giữ nguyên hồ sơ hiện tại và thông báo lý do.
+     *
+     * @param  Request  $request
+     * @param  int      $id       ID bản ghi YeuCauCapNhatNhanVien
+     * @return RedirectResponse
+     */
     public function rejectUpdateRequest(Request $request, int $id): RedirectResponse
     {
         $request->validate([

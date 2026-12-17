@@ -1,6 +1,20 @@
 @extends('layout.app')
 
 @section('content')
+        @php
+            $nowVn = $vnNow ?? \Carbon\Carbon::now('Asia/Ho_Chi_Minh');
+            $weekNo = $nowVn->isoWeek;
+            $mon = $nowVn->copy()->startOfWeek(\Carbon\Carbon::MONDAY);
+            $sun = $mon->copy()->endOfWeek(\Carbon\Carbon::SUNDAY);
+            $prevMon = $mon->copy()->subWeek();
+            $prevSun = $sun->copy()->subWeek();
+            $nextMon = $mon->copy()->addWeek();
+            $nextSun = $sun->copy()->addWeek();
+            $friThisWeek = $mon->copy()->addDays(4);
+            $tpName = $authEmployee->ho_va_ten ?? session('ho_va_ten') ?? 'Trần Thị Bích';
+            $tpCode = $authEmployee->ma_nhan_vien ?? 'LHK-TECH-002';
+            $weekDaysLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+        @endphp
 
         <div class="max-w-[1440px] mx-auto p-space-lg">
             <div class="flex flex-col w-full gap-space-lg">
@@ -48,9 +62,9 @@
                     >
                     Trách nhiệm phê duyệt:
                     <span class="font-body-md-bold text-on-surface"
-                        >Phó phòng Trần Thị Bích</span
+                        >{{ $tpName }}</span
                     >
-                    (Mã NV: LHK-TECH-002)
+                    (Mã NV: {{ $tpCode }})
                     </p>
                 </div>
                 </div>
@@ -68,11 +82,11 @@
                     <select
                     class="bg-transparent font-label-md text-label-md text-on-surface font-semibold focus:outline-none cursor-pointer"
                     >
-                    <option selected="" value="w24">
-                        Tuần 24/2025 (09/06 - 15/06)
+                    <option selected="" value="w_curr">
+                        Tuần {{ $weekNo }}/{{ $nowVn->year }} ({{ $mon->format('d/m') }} - {{ $sun->format('d/m') }})
                     </option>
-                    <option value="w23">Tuần 23/2025 (02/06 - 08/06)</option>
-                    <option value="w25">Tuần 25/2025 (16/06 - 22/06)</option>
+                    <option value="w_prev">Tuần {{ $prevMon->isoWeek }}/{{ $prevMon->year }} ({{ $prevMon->format('d/m') }} - {{ $prevSun->format('d/m') }})</option>
+                    <option value="w_next">Tuần {{ $nextMon->isoWeek }}/{{ $nextMon->year }} ({{ $nextMon->format('d/m') }} - {{ $nextSun->format('d/m') }})</option>
                     </select>
                 </div>
                 <div
@@ -85,7 +99,7 @@
                     <select
                     class="bg-transparent font-label-md text-label-md text-on-surface font-medium focus:outline-none cursor-pointer"
                     >
-                    <option selected="" value="all">Tất cả dự án (Q2)</option>
+                    <option selected="" value="all">Tất cả dự án (Q{{ $nowVn->quarter }}/{{ $nowVn->year }})</option>
                     <option value="customer_portal">
                         Cổng dịch vụ khách hàng
                     </option>
@@ -124,7 +138,7 @@
                     </div>
                     <span
                     class="px-2.5 py-1 rounded-full bg-surface-container-high font-label-sm text-label-sm text-on-surface-variant font-semibold"
-                    >Cập nhật 08:42:15 hôm nay</span
+                    >Cập nhật {{ $nowVn->format('H:i:s') }} • {{ $nowVn->format('d/m/Y') }} (GMT+7)</span
                     >
                 </div>
                 <!-- Segmented Bar Visualization -->
@@ -580,7 +594,7 @@
                                 >
                                 Thời gian:
                                 <span class="text-on-surface font-medium"
-                                >Cả ngày Thứ Sáu (13/06/2025)</span
+                                >Cả ngày Thứ Sáu ({{ $friThisWeek->format('d/m/Y') }})</span
                                 >
                             </span>
                             <span>•</span>
@@ -655,7 +669,7 @@
                         <h2
                         class="font-headline-md text-headline-md text-on-surface"
                         >
-                        Tiến độ OKR &amp; Sprint Trọng điểm Tuần 24
+                        Tiến độ OKR &amp; Sprint Trọng điểm Tuần {{ $weekNo }}/{{ $nowVn->year }}
                         </h2>
                     </div>
                     <span
@@ -819,7 +833,7 @@
                         >
                         <span
                             class="font-label-sm text-label-sm text-secondary font-semibold mt-0.5"
-                            >Kỳ thử việc: 2 Tháng (Kết thúc 15/06)</span
+                            >Kỳ thử việc: 2 Tháng (Kết thúc {{ $nowVn->copy()->addDays(3)->format('d/m/Y') }})</span
                         >
                         </div>
                     </div>
@@ -1009,102 +1023,26 @@
                         Phân bổ ca trực các ngày trong tuần
                     </p>
                     <div class="grid grid-cols-7 gap-1 text-center">
-                        <div class="p-1 rounded bg-surface-container-lowest">
-                        <span
-                            class="font-label-sm text-[10px] text-outline block"
-                            >T2</span
-                        >
-                        <span
-                            class="font-label-md text-label-md text-on-surface font-bold"
-                            >09</span
-                        >
-                        <span
-                            class="w-1.5 h-1.5 rounded-full bg-tertiary-container mx-auto mt-0.5 block"
-                        ></span>
-                        </div>
-                        <div class="p-1 rounded bg-surface-container-lowest">
-                        <span
-                            class="font-label-sm text-[10px] text-outline block"
-                            >T3</span
-                        >
-                        <span
-                            class="font-label-md text-label-md text-on-surface font-bold"
-                            >10</span
-                        >
-                        <span
-                            class="w-1.5 h-1.5 rounded-full bg-tertiary-container mx-auto mt-0.5 block"
-                        ></span>
-                        </div>
-                        <div
-                        class="p-1 rounded bg-primary-container text-on-primary shadow-xs"
-                        >
-                        <span
-                            class="font-label-sm text-[10px] text-primary-fixed block"
-                            >H.Nay</span
-                        >
-                        <span class="font-label-md text-label-md font-bold"
-                            >11</span
-                        >
-                        <span
-                            class="w-1.5 h-1.5 rounded-full bg-secondary-container mx-auto mt-0.5 block"
-                        ></span>
-                        </div>
-                        <div class="p-1 rounded bg-surface-container-lowest">
-                        <span
-                            class="font-label-sm text-[10px] text-outline block"
-                            >T5</span
-                        >
-                        <span
-                            class="font-label-md text-label-md text-on-surface font-bold"
-                            >12</span
-                        >
-                        <span
-                            class="w-1.5 h-1.5 rounded-full bg-secondary-container mx-auto mt-0.5 block"
-                        ></span>
-                        </div>
-                        <div class="p-1 rounded bg-surface-container-lowest">
-                        <span
-                            class="font-label-sm text-[10px] text-outline block"
-                            >T6</span
-                        >
-                        <span
-                            class="font-label-md text-label-md text-on-surface font-bold"
-                            >13</span
-                        >
-                        <span
-                            class="w-1.5 h-1.5 rounded-full bg-secondary-container mx-auto mt-0.5 block"
-                        ></span>
-                        </div>
-                        <div
-                        class="p-1 rounded bg-surface-container-lowest opacity-60"
-                        >
-                        <span
-                            class="font-label-sm text-[10px] text-outline block"
-                            >T7</span
-                        >
-                        <span
-                            class="font-label-md text-label-md text-on-surface font-bold"
-                            >14</span
-                        >
-                        <span
-                            class="w-1.5 h-1.5 rounded-full bg-outline mx-auto mt-0.5 block"
-                        ></span>
-                        </div>
-                        <div
-                        class="p-1 rounded bg-surface-container-lowest opacity-60"
-                        >
-                        <span
-                            class="font-label-sm text-[10px] text-outline block"
-                            >CN</span
-                        >
-                        <span
-                            class="font-label-md text-label-md text-on-surface font-bold"
-                            >15</span
-                        >
-                        <span
-                            class="w-1.5 h-1.5 rounded-full bg-outline mx-auto mt-0.5 block"
-                        ></span>
-                        </div>
+                        @for($dIdx = 0; $dIdx < 7; $dIdx++)
+                            @php
+                                $dCur = $mon->copy()->addDays($dIdx);
+                                $isTodayCell = $dCur->isSameDay($nowVn);
+                                $isWeekendCell = $dIdx >= 5;
+                            @endphp
+                            @if($isTodayCell)
+                                <div class="p-1 rounded bg-primary-container text-on-primary shadow-xs">
+                                    <span class="font-label-sm text-[10px] text-primary-fixed block">H.Nay</span>
+                                    <span class="font-label-md text-label-md font-bold">{{ $dCur->format('d') }}</span>
+                                    <span class="w-1.5 h-1.5 rounded-full bg-secondary-container mx-auto mt-0.5 block"></span>
+                                </div>
+                            @else
+                                <div class="p-1 rounded bg-surface-container-lowest {{ $isWeekendCell ? 'opacity-60' : '' }}">
+                                    <span class="font-label-sm text-[10px] text-outline block">{{ $weekDaysLabels[$dIdx] }}</span>
+                                    <span class="font-label-md text-label-md text-on-surface font-bold">{{ $dCur->format('d') }}</span>
+                                    <span class="w-1.5 h-1.5 rounded-full {{ $isWeekendCell ? 'bg-outline' : ($dCur->lt($nowVn) ? 'bg-tertiary-container' : 'bg-secondary-container') }} mx-auto mt-0.5 block"></span>
+                                </div>
+                            @endif
+                        @endfor
                     </div>
                     </div>
                     <button
@@ -1227,7 +1165,7 @@
                     list.innerHTML = "";
                     checkEmptyState();
                     showNotification(
-                        "Đã phê duyệt hàng loạt toàn bộ 3 đơn hợp lệ của Tuần 24!",
+                        "Đã phê duyệt hàng loạt toàn bộ 3 đơn hợp lệ của Tuần {{ $weekNo }}/{{ $nowVn->year }}!",
                     );
                     },
                     cards.length * 100 + 200,

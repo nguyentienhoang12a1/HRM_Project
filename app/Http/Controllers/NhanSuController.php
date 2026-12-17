@@ -24,6 +24,16 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Throwable;
 
+/**
+ * Controller quản lý Hồ sơ Nhân sự doanh nghiệp.
+ *
+ * Đảm nhiệm các luồng nghiệp vụ:
+ * - Danh sách, tìm kiếm từ khóa và lọc đa điều kiện theo phạm vi quyền (Toàn công ty / Phòng ban / Cá nhân)
+ * - Khởi tạo hồ sơ nhân sự mới theo 8 nhóm nghiệp vụ -> Xem lại -> Gửi Admin xét duyệt
+ * - Xem chi tiết hồ sơ (Dossier) và cảnh báo trường thông tin còn thiếu
+ * - Gửi yêu cầu cập nhật hồ sơ -> Đối chiếu trước/sau -> Gửi Admin xét duyệt
+ * - Chuyển trạng thái ngừng hoạt động (khóa đồng bộ tài khoản) & tra cứu lịch sử công tác
+ */
 class NhanSuController extends Controller
 {
     public function __construct(
@@ -68,11 +78,23 @@ class NhanSuController extends Controller
         $kpi = [
             'tong' => $totalInScope,
             'dang_lam_viec' => (clone $baseQuery)->where('trang_thai_nhan_vien', 'Đang làm việc')->count(),
-            'nghi_hoac_tam_nghi' => (clone $baseQuery)->whereIn('trang_thai_nhan_vien', ['Nghỉ phép', 'Tạm nghỉ', 'Ngừng hoạt động'])->count(),
+            'moi_thang_nay' => (clone $baseQuery)
+                ->whereYear('ngay_vao_lam_viec', now()->year)
+                ->whereMonth('ngay_vao_lam_viec', now()->month)
+                ->count(),
+            'nghi_hoac_tam_nghi' => (clone $baseQuery)
+                ->whereIn('trang_thai_nhan_vien', ['Nghỉ phép', 'Tạm nghỉ', 'Ngừng hoạt động'])
+                ->count(),
+            'tam_nghi' => (clone $baseQuery)
+                ->whereIn('trang_thai_nhan_vien', ['Nghỉ phép', 'Tạm nghỉ'])
+                ->count(),
             'canh_bao' => (clone $baseQuery)
                 ->whereNotNull('ngay_canh_bao')
                 ->whereDate('ngay_canh_bao', '>=', now()->toDateString())
                 ->whereDate('ngay_canh_bao', '<=', now()->addDays(30)->toDateString())
+                ->count(),
+            'tham_nien_5' => (clone $baseQuery)
+                ->whereDate('ngay_vao_lam_viec', '<=', now()->subYears(5)->toDateString())
                 ->count(),
         ];
 
@@ -103,9 +125,25 @@ class NhanSuController extends Controller
                 $hasSearchOrFilter = true;
                 $query->where('trang_thai_nhan_vien', $request->input('trang_thai_nhan_vien'));
             }
+            if ($request->filled('quick_filter')) {
+                $hasSearchOrFilter = true;
+                match ($request->input('quick_filter')) {
+                    'canh_bao' => $query->whereNotNull('ngay_canh_bao')
+                        ->whereDate('ngay_canh_bao', '>=', now()->toDateString())
+                        ->whereDate('ngay_canh_bao', '<=', now()->addDays(30)->toDateString()),
+                    'tam_nghi' => $query->whereIn('trang_thai_nhan_vien', ['Nghỉ phép', 'Tạm nghỉ']),
+                    'tham_nien_5' => $query->whereDate('ngay_vao_lam_viec', '<=', now()->subYears(5)->toDateString()),
+                    default => null,
+                };
+            }
         }
 
-        $nhanViens = $query->orderBy('stt', 'asc')->paginate(15)->withQueryString();
+        $perPage = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50], true)) {
+            $perPage = 15;
+        }
+
+        $nhanViens = $query->orderBy('stt', 'asc')->paginate($perPage)->withQueryString();
 
         $phongBans = $userDepartmentCode
             ? PhongBan::where('ma_phong_ban', $userDepartmentCode)->get()
@@ -115,7 +153,18 @@ class NhanSuController extends Controller
         $pendingCount = HoSoChoPheDuyet::where('trang_thai', HoSoChoPheDuyet::TRANG_THAI_CHO_DUYET)->count()
             + YeuCauCapNhatNhanVien::where('trang_thai', YeuCauCapNhatNhanVien::TRANG_THAI_CHO_DUYET)->count();
 
-        return view('nhanvien.index', compact(
+        // Nạp danh mục cho hộp thoại (Modal) thêm mới nhân sự ngay trên màn hình danh sách nếu có quyền thêm mới
+        $modalData = [];
+        if (in_array('NS_011', $permissions, true)) {
+            $identifiers = $this->profileService->generateNextIdentifiers();
+            $catalogs = $this->loadFormCatalogs();
+            $modalData = array_merge($identifiers, $catalogs, [
+                'allPhongBans' => $catalogs['phongBans'],
+            ]);
+            unset($modalData['phongBans'], $modalData['chucVus'], $modalData['trangThais']);
+        }
+
+        return view('nhanvien.index', array_merge($modalData, compact(
             'nhanViens',
             'kpi',
             'phongBans',
@@ -125,8 +174,9 @@ class NhanSuController extends Controller
             'hasSearchOrFilter',
             'userDepartmentCode',
             'permissions',
-            'pendingCount'
-        ));
+            'pendingCount',
+            'perPage'
+        )));
     }
 
     /**

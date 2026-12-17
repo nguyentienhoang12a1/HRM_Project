@@ -16,8 +16,17 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Throwable;
 
+/**
+ * Controller quản trị phân quyền vai trò (RBAC) và trạng thái tài khoản đăng nhập hệ thống.
+ * Chỉ dành cho vai trò Quản trị viên (Admin).
+ */
 class RoleController extends Controller
 {
+    /**
+     * Hiển thị danh sách tài khoản, vai trò được gán và 20 nhật ký kiểm toán gần nhất.
+     *
+     * @return View
+     */
     public function index(): View
     {
         $accounts = TaiKhoan::with(['nhanVien.chucVu', 'nhanVien.phongBan', 'vaiTros'])
@@ -29,6 +38,15 @@ class RoleController extends Controller
         return view('admin.roles.index', compact('accounts', 'vaiTros', 'auditLogs'));
     }
 
+    /**
+     * Cập nhật vai trò nghiệp vụ và trạng thái hoạt động/khóa của một tài khoản.
+     * Mọi thay đổi đều được thực thi trong Transaction và lưu vết vào bảng NhatKyHeThong.
+     *
+     * @param  Request       $request
+     * @param  int           $id            ID tài khoản cần cập nhật
+     * @param  AuditService  $auditService
+     * @return RedirectResponse
+     */
     public function update(Request $request, int $id, AuditService $auditService): RedirectResponse
     {
         /** @var TaiKhoan $admin */
